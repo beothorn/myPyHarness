@@ -10,7 +10,9 @@ ENV_VAR = "OPENAI_API_KEY"
 _REASONING = re.compile(r"^(o\d|gpt-5)")                       # models that accept a reasoning effort
 _CHAT = re.compile(r"^(gpt-|o\d|chatgpt-)")                    # models that can drive the agent
 _NOT_CHAT = ("audio", "realtime", "tts", "transcribe", "image", "embedding", "moderation", "search", "instruct",
-             "whisper", "dall-e", "babbage", "davinci", "omni-moderation", "computer-use", "deep-research")
+             "whisper", "dall-e", "babbage", "davinci", "omni-moderation", "computer-use", "deep-research",
+             "live")  # "live"/"realtime" models are voice-session models: the Responses API answers them with a server error
+_SNAPSHOT = re.compile(r"-\d{4}-\d{2}-\d{2}$")                  # dated copies of a model that also has a plain name
 
 
 def reasons(model):
@@ -21,9 +23,12 @@ def parse_models(data):
     """Chat-capable models from GET /v1/models, newest first. Reasoning models offer a reasoning level."""
     raw = data.get("data", []) if isinstance(data, dict) else []
     rows = []
+    ids = {m.get("id") for m in raw if isinstance(m, dict)} if isinstance(raw, list) else set()
     for m in raw if isinstance(raw, list) else []:
         slug = m.get("id") if isinstance(m, dict) else None
         if not isinstance(slug, str) or not _CHAT.match(slug) or any(w in slug for w in _NOT_CHAT):
+            continue
+        if _SNAPSHOT.search(slug) and _SNAPSHOT.sub("", slug) in ids:
             continue
         efforts = ["low", "medium", "high"] if reasons(slug) else ["medium"]
         created = m.get("created") if isinstance(m.get("created"), (int, float)) else 0

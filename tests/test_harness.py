@@ -1729,6 +1729,12 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(ms[2]["efforts"], ["medium"])  # no reasoning levels for a non-reasoning model
         self.assertEqual(ApiBackend.seen[0][2]["Authorization"], "Bearer sk-good")
 
+    def test_voice_models_and_dated_copies_are_not_offered(self):
+        # gpt-live-* answers every Responses request with a server error, so it must never be the default model
+        ids = ["gpt-live-1.1", "gpt-live-1", "gpt-realtime-2", "gpt-6.2-sol", "gpt-5-2025-08-07", "gpt-5", "gpt-9-2026-01-01"]
+        got = [m["slug"] for m in self.openai_api.parse_models({"data": [{"id": i, "created": 100 - n} for n, i in enumerate(ids)]})]
+        self.assertEqual(got, ["gpt-6.2-sol", "gpt-5", "gpt-9-2026-01-01"])
+
     def test_environment_variable_is_a_fallback_and_the_file_wins(self):
         p = self.api()
         self.assertFalse(p.logged_in())
