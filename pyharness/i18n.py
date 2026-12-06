@@ -1,8 +1,8 @@
-"""User-facing strings for the Python side, in English (en) and Brazilian Portuguese (pt_br).
+"""User-facing strings for the Python side, in English (en) Brazilian Portuguese (pt_br) and German (de).
 
 The web page has its own copy of the page strings (ui.html). Tool *results* sent to the model stay in English.
 """
-LANGS = ("en", "pt_br")
+LANGS = ("en", "pt_br", "de")
 DEFAULT = "en"
 
 M = {
@@ -111,8 +111,8 @@ M = {
         "cli.not_dir": "Not a folder: {root}",
         "cli.auth_error": "Auth error: {err}",
         # prompt prefix for the model
-        "model.language": ("LANGUAGE: always reply to the user in English, including text inside HTML widgets, and write "
-                           "files you create for the user (such as AGENTS.md) in English unless asked otherwise."),
+        "model.language": ("LANGUAGE: By default, reply to the user in English. Follow explicit requests for a different "
+                           "language, including in widget labels and generated documents."),
     },
     "pt_br": {
         "auth.open_url": "Abra este endereço para entrar com sua conta ChatGPT:\n{url}",
@@ -213,9 +213,105 @@ M = {
         "cli.logged_out": "Sessão encerrada.",
         "cli.not_dir": "Não é uma pasta: {root}",
         "cli.auth_error": "Erro de autenticação: {err}",
-        "model.language": ("LANGUAGE: always reply to the user in Brazilian Portuguese (português do Brasil), including "
-                           "text inside HTML widgets, and write files you create for the user (such as AGENTS.md) in "
-                           "Brazilian Portuguese unless asked otherwise."),
+        "model.language": ("LANGUAGE: By default, reply to the user in Brazilian Portuguese. Follow explicit requests "
+                           "for a different language, including in widget labels and generated documents."),
+    },
+    "de": {
+        "auth.open_url": "Öffne diese URL, um dich mit deinem ChatGPT-Konto anzumelden:\n{url}",
+        "auth.logged_in": "Angemeldet als {who}",
+        "auth.done_page": "myPyHarness: Anmeldung abgeschlossen. Du kannst diesen Tab schließen.",
+        "auth.timeout": "Zeitüberschreitung bei der Anmeldung.",
+        "auth.failed": "Anmeldung fehlgeschlagen: {err}",
+        "auth.no_code": "Kein Code empfangen",
+        "auth.not_logged": "Bitte melde dich zuerst an.",
+        "auth.port": "Port {port} ist nicht verfügbar (läuft die Codex-CLI-Anmeldung?): {err}",
+        "auth.http": "Anmeldeserver meldet HTTP {code}: {body}",
+        "auth.unreachable": "Anmeldeserver nicht erreichbar: {reason}",
+        "agent.no_model": "Kein Modell ausgewählt",
+        "agent.max_steps": "Nach {n} Schritten angehalten.",
+        "agent.stopped": "Angehalten.",
+        "agent.denied": "Vom Benutzer abgelehnt",
+        "agent.model_hint": " — wähle ein anderes Modell in der Kopfzeile.",
+        "p.write": "DATEI SCHREIBEN: {path} ({n} Zeichen)",
+        "p.edit": "DATEI BEARBEITEN: {path}\n--- vorher\n{old}\n+++ nachher\n{new}",
+        "p.fetch": "URL ABRUFEN: {url}",
+        "p.write_sheet": "TABELLE SCHREIBEN: {path} ({sheets} Tabellenblätter, {rows} Zeilen)",
+        "p.write_doc": "DOKUMENT SCHREIBEN: {path} ({blocks} Blöcke)",
+        "p.overwrites": "⚠ Diese Datei existiert bereits und wird ersetzt.",
+        "p.preview": "Vorschau:",
+        "p.read_outside": "Außerhalb des Arbeitsordners LESEN:\n{what}",
+        "p.resolved": "Aufgelöste Pfade:\n{paths}",
+        "cmd.title": "BEFEHL AUSFÜHREN (läuft auf deinem Computer mit deinen Berechtigungen)",
+        "cmd.what": "Beschreibung des Modells:",
+        "cmd.no_expl": "(keine Erklärung)",
+        "cmd.command": "Befehl:",
+        "cmd.folder": "Ordner: {cwd} · Zeitlimit: {t} s",
+        "cmd.warn": "⚠ Prüfe den Befehl selbst, bevor du ihn erlaubst. Die Erklärung stammt vom Modell.",
+        "banner.read": "Der Agent möchte außerhalb des Arbeitsordners lesen. Prüfe, ob die Inhalte vertraulich sind.",
+        "banner.write": "Der Agent möchte Inhalte außerhalb des Arbeitsordners ändern. Prüfe, ob du dem zustimmst.",
+        "banner.command": "Dieser Befehl greift möglicherweise auf vertrauliche Inhalte außerhalb des Arbeitsordners zu.",
+        "srv.save_failed": "Sitzung konnte nicht gespeichert werden: {err}",
+        "srv.busy": "Der Agent arbeitet gerade. Halte ihn zuerst an.",
+        "srv.login_first": "Bitte zuerst anmelden",
+        "srv.pick_dir": "Bitte zuerst einen Ordner wählen",
+        "srv.go_config": "Öffne die Einstellungen, um den Ordner zu wechseln.",
+        "srv.not_folder": "Kein Ordner",
+        "srv.not_root": "Wähle einen Unterordner statt des Stammverzeichnisses.",
+        "srv.no_session": "Keine aktive Sitzung",
+        "srv.model_na": "Dieses Modell ist für dein Konto nicht verfügbar.",
+        "srv.open_failed": "Sitzung konnte nicht geöffnet werden: {err}",
+        "srv.folder_gone": "Der Ordner dieser Sitzung existiert nicht mehr.",
+        "srv.login_ok": "Anmeldung erfolgreich.",
+        "srv.login_fail": "Anmeldung fehlgeschlagen: {err}",
+        "srv.console": "Sitzungsordner: {sessions}\nOberfläche: {url}\nMit Strg+C beenden.",
+        "srv.create_agents": "AGENTS.md erstellen",
+        "srv.att_invalid": "Ungültiger Anhang.",
+        "srv.att_too_many": "Zu viele Anhänge (höchstens {n} pro Nachricht).",
+        "srv.att_too_big": "{name} ist zu groß (höchstens {mb} MB pro Datei).",
+        "srv.att_total": "Die Anhänge sind zusammen zu groß (höchstens {mb} MB pro Nachricht).",
+        "srv.att_default_text": "Bitte sieh dir die angehängten Dateien an.",
+        "srv.att_request_big": "Die Nachricht mit ihren Anhängen ist zu groß.",
+        "att.save_failed": "Kopie konnte nicht im Projektordner gespeichert werden: {err}",
+        "att.truncated": "Text auf die ersten {n} Zeichen gekürzt",
+        "att.binary": "Binärdatei: Das Modell kann diesen Dateityp nicht lesen.",
+        "att.legacy_office": "Altes Office-Format (.doc/.xls/.ppt): Bitte als .docx/.xlsx/.pptx oder .odt/.ods/.odp speichern und erneut anhängen.",
+        "att.unreadable_doc": "Dokument konnte nicht gelesen werden",
+        "att.pdf_poor": "Kein lesbarer PDF-Text gefunden (Scan oder eingebettete Schrift). Hänge die Seiten als Bilder an.",
+        "agents.interview": ("Ich möchte eine AGENTS.md erstellen. Sieh dir zuerst den Projektordner, README und "
+                             "Build-Dateien an. Stelle mir dann höchstens sechs kurze, nummerierte Fragen zu offenen "
+                             "Punkten: Ziel, Technik und Versionen, Build und Tests, Stil, verbotene Aktionen und "
+                             "Arbeitsweise. Warte auf meine Antworten. Schreibe danach mit write_file eine kurze "
+                             "AGENTS.md in meiner Sprache in den Projektordner und fasse sie in einem Satz zusammen."),
+        "st.title": "📊 Nutzungsübersicht",
+        "st.account": "Konto {who}",
+        "st.plan": "Tarif {plan}",
+        "st.model": "Modell: {model} · Stufe: {effort}",
+        "st.none": "(keins)",
+        "st.error": "Kontonutzung konnte nicht abgerufen werden: {err}",
+        "st.window": "• {label}: {used}% genutzt · {left}% verfügbar",
+        "st.renews": " · erneuert sich {when}",
+        "st.unknown": "Unbekanntes Antwortformat:",
+        "st.tokens": "Sitzungstoken: {i} Eingabe · {o} Ausgabe",
+        "w.generic": "Zeitraum",
+        "w.5h": "5-Stunden-Zeitraum",
+        "w.week": "Wochenzeitraum",
+        "w.hours": "{h}-Stunden-Zeitraum",
+        "w.mins": "{m}-Minuten-Zeitraum",
+        "t.now": "jetzt",
+        "t.in": "in {parts}",
+        "cli.login_start": "Anmeldung wird gestartet.",
+        "cli.approval": "\n--- Bestätigung erforderlich ---",
+        "cli.warning": "[WARNUNG] ",
+        "cli.allow": "Erlauben? [j/N] ",
+        "cli.models": "Verfügbare Modelle: {list}",
+        "cli.no_models": "Modellliste nicht verfügbar ({err}). Verwende --model NAME.",
+        "cli.start": "Projektordner: {root}\nModell: {model}. Befehle: /reset, /quit",
+        "cli.prompt": "\ndu> ",
+        "cli.logged_out": "Abgemeldet.",
+        "cli.not_dir": "Kein Ordner: {root}",
+        "cli.auth_error": "Anmeldefehler: {err}",
+        "model.language": ("LANGUAGE: By default, reply to the user in German. Follow explicit requests for a different "
+                           "language, including in widget labels and generated documents."),
     },
 }
 

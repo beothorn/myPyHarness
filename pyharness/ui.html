@@ -27,8 +27,11 @@ header b{font-size:16px}#st{color:var(--mut);font-size:13px;flex:1;min-width:200
 .t.err{color:var(--bad);border-color:var(--bad)}.t.info{color:var(--acc);border-color:var(--acc)}
 .m.st{border:1px solid var(--acc);border-radius:8px;padding:8px 12px;background:var(--card);font-size:14px}
 iframe.w{display:block;width:100%;border:0;margin:10px 0;height:40px;background:transparent}
-#thinking{padding:4px 16px 8px;color:var(--mut);font-style:italic;animation:pulse 1.4s ease-in-out infinite}
-@keyframes pulse{50%{opacity:.35}}
+#activity{flex:none;padding:4px 16px;border-top:1px solid var(--bd);background:var(--card)}
+#activity summary{width:fit-content;cursor:pointer;color:var(--fg)}
+#activity pre{max-height:20vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0;font:13px/1.5 ui-monospace,monospace}
+header button[aria-disabled=true]{opacity:.65;cursor:help;position:relative}
+header button[aria-disabled=true]:is(:focus-visible,:hover)::after{content:attr(aria-description);position:absolute;z-index:2;right:0;top:100%;width:210px;padding:8px;color:var(--fg);background:var(--card);border:1px solid var(--bd);border-radius:5px;font:13px/1.4 system-ui;text-align:left}
 #offer{width:calc(100% - 32px);margin:0 16px 8px;border:1px solid var(--acc);border-radius:8px;padding:10px 12px;background:var(--card);display:flex;gap:8px;align-items:center;flex-wrap:wrap}#offer span{flex:1;min-width:220px;font-size:14px}
 .tog{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mut);cursor:pointer;user-select:none}.tog input{margin:0;cursor:pointer}
 /* clean view: hide what was executed (tool lines, results, answered dialogs); pending dialogs always stay visible */
@@ -60,7 +63,7 @@ dialog::backdrop{background:#0008}#cur{font:13px ui-monospace,Consolas,monospace
 <div id="setup">
  <h1>myPyHarness</h1><p class="sub" data-i18n="sub"></p>
  <div id="langs"><span data-i18n="lang_label"></span>
-  <button data-lang="en">English</button><button data-lang="pt_br">Português (BR)</button></div>
+  <button data-lang="en">English</button><button data-lang="pt_br">Português (BR)</button><button data-lang="de">Deutsch</button></div>
  <div class="step"><button id="login" data-i18n="login"></button><span class="info" id="login-info"></span></div>
  <div class="step"><button id="dir" data-i18n="dir_btn"></button><span class="info" id="dir-info"></span></div>
  <div id="msg"></div>
@@ -70,12 +73,13 @@ dialog::backdrop{background:#0008}#cur{font:13px ui-monospace,Consolas,monospace
 
 <div id="chat" hidden>
  <header><b>myPyHarness</b><span id="st"></span>
+ <select id="language" data-i18n-title="lang_label"><option value="en">English</option><option value="pt_br">Português (BR)</option><option value="de">Deutsch</option></select>
  <select id="model" data-i18n-title="model_tip"></select><select id="effort" data-i18n-title="level_tip"></select>
  <button id="status" data-i18n="status_btn" data-i18n-title="status_tip"></button>
  <label class="tog" data-i18n-title="show_cmds_tip"><input type="checkbox" id="showcmds" checked><span data-i18n="show_cmds"></span></label>
  <button id="newchat" data-i18n="newchat"></button><button id="home" data-i18n="config"></button></header>
  <div id="log"></div>
- <div id="thinking" hidden data-i18n="thinking"></div>
+ <details id="activity"><summary id="thinking"></summary><pre id="activity-output"></pre></details>
  <div id="offer" hidden><span data-i18n="offer_text"></span><button class="p" id="ag-yes" data-i18n="offer_yes"></button><button id="ag-no" data-i18n="offer_no"></button></div>
  <div id="chips" hidden></div>
  <form id="f"><button type="button" id="attach" data-i18n-title="attach_tip">📎</button><textarea id="in" data-i18n-ph="placeholder"></textarea>
@@ -93,7 +97,9 @@ dialog::backdrop{background:#0008}#cur{font:13px ui-monospace,Consolas,monospace
 <script>
 /* ---------- language ---------- */
 const I18N={
- en:{sub:"Codex agent that works inside a folder you choose. Sign in and pick the directory to start.",lang_label:"Language",
+ en:{busy_tip:"Wait for the current reply to finish, or select Stop before switching chats or opening Configuration.",
+  low:"Low",medium:"Medium",high:"High",xhigh:"Extra high",activity:"Activity",idle:"No activity yet.",processing:"Model is processing the request…",retry:"Retrying the model request…",request:"Waiting for the model…",writing:"Receiving the reply…",waiting:"Waiting for approval",finished:"Turn finished.",
+  sub:"Codex agent that works inside a folder you choose. Sign in and pick the directory to start.",lang_label:"Language",
   login:"Login",dir_btn:"Choose directory",start:"Start",prev:"Previous sessions",none_saved:"No saved sessions yet.",saved_in:"Saved in: {f}",
   cont:"Continue",login_first_tip:"Sign in first",folder_gone:" (folder no longer exists)",opening_login:"Opening the browser to sign in…",
   connected:"✔ Connected",connected_as:"✔ Connected as {who}",not_connected:"Not connected",no_dir:"No directory chosen",
@@ -105,7 +111,9 @@ const I18N={
   no_models:"(no models)",no_models_err:"Could not get the model list{err}. Try again via Configuration → Start.",
   dlg_title:"Choose the project directory",dlg_hint:"The agent works inside it. Anything outside needs your explicit approval each time.",
   path_ph:"Type or paste a path",go:"Go",cancel:"Cancel",pick:"Use this folder",drives:"(drives)"},
- pt_br:{sub:"Agente Codex que trabalha dentro de uma pasta que você escolhe. Faça login e escolha o diretório para começar.",lang_label:"Idioma",
+ pt_br:{busy_tip:"Aguarde a resposta terminar ou clique em Parar antes de mudar de conversa ou abrir a configuração.",
+  low:"Baixo",medium:"Médio",high:"Alto",xhigh:"Muito alto",activity:"Atividade",idle:"Nenhuma atividade ainda.",processing:"O modelo está processando a solicitação…",retry:"Tentando novamente a solicitação ao modelo…",request:"Aguardando o modelo…",writing:"Recebendo a resposta…",waiting:"Aguardando aprovação",finished:"Turno concluído.",
+  sub:"Agente Codex que trabalha dentro de uma pasta que você escolhe. Faça login e escolha o diretório para começar.",lang_label:"Idioma",
   login:"Login",dir_btn:"Escolher diretório",start:"Iniciar",prev:"Sessões anteriores",none_saved:"Nenhuma sessão salva ainda.",saved_in:"Salvas em: {f}",
   cont:"Continuar",login_first_tip:"Faça login primeiro",folder_gone:" (pasta não existe mais)",opening_login:"Abrindo o navegador para login…",
   connected:"✔ Conectado",connected_as:"✔ Conectado como {who}",not_connected:"Não conectado",no_dir:"Nenhum diretório escolhido",
@@ -116,12 +124,32 @@ const I18N={
   offer_yes:"Criar AGENTS.md",offer_no:"Não, obrigado",allow:"Permitir",deny:"Negar",approved:"✔ aprovado",denied:"✘ negado",
   no_models:"(sem modelos)",no_models_err:"Não foi possível obter a lista de modelos{err}. Tente novamente em Configuração → Iniciar.",
   dlg_title:"Escolher o diretório do projeto",dlg_hint:"O agente trabalha dentro dele. Qualquer coisa fora dele precisa da sua aprovação explícita, a cada vez.",
-  path_ph:"Digite ou cole um caminho",go:"Ir",cancel:"Cancelar",pick:"Usar esta pasta",drives:"(unidades)"}
+  path_ph:"Digite ou cole um caminho",go:"Ir",cancel:"Cancelar",pick:"Usar esta pasta",drives:"(unidades)"},
+ de:{busy_tip:"Warte auf das Ende der Antwort oder klicke auf Stopp, bevor du den Chat wechselst oder die Einstellungen öffnest.",
+  low:"Niedrig",medium:"Mittel",high:"Hoch",xhigh:"Sehr hoch",activity:"Aktivität",idle:"Noch keine Aktivität.",processing:"Das Modell verarbeitet die Anfrage…",retry:"Modellanfrage wird wiederholt…",request:"Warte auf das Modell…",writing:"Antwort wird empfangen…",waiting:"Warte auf Freigabe",finished:"Durchgang beendet.",
+  sub:"Dieser Codex-Agent arbeitet im gewählten Ordner. Melde dich an und wähle den Projektordner.",lang_label:"Sprache",
+  login:"Anmelden",dir_btn:"Ordner wählen",start:"Starten",prev:"Frühere Sitzungen",none_saved:"Keine gespeicherten Sitzungen.",saved_in:"Gespeichert in: {f}",
+  cont:"Fortsetzen",login_first_tip:"Bitte zuerst anmelden",folder_gone:" (Ordner existiert nicht mehr)",opening_login:"Browser zur Anmeldung wird geöffnet…",
+  connected:"✔ Angemeldet",connected_as:"✔ Angemeldet als {who}",not_connected:"Nicht angemeldet",no_dir:"Kein Ordner gewählt",
+  model_tip:"Modell",level_tip:"Denkaufwand",status_btn:"Status",status_tip:"Kontonutzung und Limits im Chat anzeigen",show_cmds:"Befehle anzeigen",show_cmds_tip:"Befehle, Dateizugriffe und Ergebnisse im Chat anzeigen",
+  newchat:"Neuer Chat",config:"Einstellungen",newchat_title:"Neuer Chat",untitled:"(ohne Titel)",
+  placeholder:"Nachricht eingeben… (Enter zum Senden, Umschalt+Enter für einen Zeilenumbruch)",attach_tip:"Dateien anhängen, hier ablegen oder Bilder einfügen",
+  att_save:"Kopie im Projektordner speichern",att_remove:"Entfernen",att_too_many:"Höchstens {n} Anhänge pro Nachricht.",att_too_big:"{name} ist zu groß (höchstens {mb} MB).",
+  att_total:"Die Anhänge sind zusammen zu groß (höchstens {mb} MB).",att_saved_as:"gespeichert als {p}",att_not_saved:"nicht im Ordner gespeichert",drop_hint:"Dateien zum Anhängen ablegen",
+  send_failed:"Nachricht konnte nicht gesendet werden. Ist sie zu groß?",send:"Senden",stop:"Stopp",thinking:"Denke nach…",
+  offer_text:"Dieser Ordner enthält keine AGENTS.md. Soll ich eine erstellen? Ich stelle dir ein paar Fragen zum Projekt und schreibe die Datei.",
+  offer_yes:"AGENTS.md erstellen",offer_no:"Nein, danke",allow:"Erlauben",deny:"Ablehnen",approved:"✔ erlaubt",denied:"✘ abgelehnt",
+  no_models:"(keine Modelle)",no_models_err:"Modellliste konnte nicht geladen werden{err}. Versuche es über Einstellungen → Starten erneut.",
+  dlg_title:"Projektordner wählen",dlg_hint:"Der Agent arbeitet in diesem Ordner. Jeder Zugriff außerhalb erfordert deine ausdrückliche Zustimmung.",
+  path_ph:"Pfad eingeben oder einfügen",go:"Öffnen",cancel:"Abbrechen",pick:"Diesen Ordner verwenden",drives:"(Laufwerke)"}
 };
 let LANG="__LANG__";if(!I18N[LANG])LANG="en";
 const tt=(k,v)=>{let s=(I18N[LANG]||I18N.en)[k]??I18N.en[k]??k;for(const x in v||{})s=s.replace("{"+x+"}",v[x]);return s};
 function applyLang(){
- document.documentElement.lang=LANG==="pt_br"?"pt-BR":"en";
+ document.documentElement.lang=LANG==="pt_br"?"pt-BR":LANG;
+ $("language").value=LANG;
+ $("language").setAttribute("aria-label",tt("lang_label"));
+ renderActivity();
  document.querySelectorAll("[data-i18n]").forEach(e=>e.textContent=tt(e.dataset.i18n));
  document.querySelectorAll("[data-i18n-ph]").forEach(e=>e.placeholder=tt(e.dataset.i18nPh));
  document.querySelectorAll("[data-i18n-title]").forEach(e=>e.title=tt(e.dataset.i18nTitle));
@@ -137,7 +165,20 @@ function add(cls,text){const d=document.createElement("div");d.className=cls;d.t
    a different origin from this page, so it cannot reach this page, its token or the API, and its CSP blocks the network. */
 const WIDGET_ORIGIN=location.protocol+"//"+(location.hostname==="127.0.0.1"?"localhost":"127.0.0.1")+(location.port?":"+location.port:"");
 function renderAnswer(text){
- let t=text.trim();const fence=t.match(/^```(?:html)?\s*\n([\s\S]*?)\n```$/);if(fence)t=fence[1];
+ let t=text.trim();const fence=t.match(/^```(html)?[ \t]*\n([\s\S]*?)\n```$/i);
+ if(fence && (fence[1] || fence[2].trimStart().startsWith("<")))t=fence[2];
+ // Some models return fenced snippets despite the HTML instruction. Preserve source as text.
+ else if(!t.startsWith("<") && /^`{3}/m.test(t)){
+  const box=document.createElement("div");
+  let end=0;
+  for(const block of t.matchAll(/^```([\w+-]*)[^\S\n]*\n([\s\S]*?)^```[ \t]*$/gm)){
+   box.append(document.createTextNode(t.slice(end,block.index)));
+   const pre=document.createElement("pre"),code=document.createElement("code");
+   if(block[1])code.className="language-"+block[1].toLowerCase();
+   code.textContent=block[2];pre.append(code);box.append(pre);end=block.index+block[0].length;
+  }
+  if(end){box.append(document.createTextNode(t.slice(end)));t=box.innerHTML}
+ }
  if(!/<[a-zA-Z][^>]*>/.test(t)){const d=document.createElement("div");d.className="m";d.textContent=text;return d}
  const f=document.createElement("iframe");f.className="w";f.setAttribute("sandbox","allow-scripts allow-same-origin");
  api("widget",{html:t}).then(r=>{if(r.id)f.src=WIDGET_ORIGIN+"/widget/"+r.id});
@@ -149,30 +190,43 @@ addEventListener("message",e=>{const d=e.data;if(!d||!d.pyharness||e.origin!==WI
  else if(d.pyharness==="ask"){$("in").value=String(d.text).slice(0,4000);$("in").focus()}});
 function scroll(){log.scrollTop=log.scrollHeight}
 function say(text,err){$("msg").textContent=text;$("msg").className=err?"err":""}
+let activityLines=[];
+function renderActivity(){
+ const output=$("activity-output");
+ output.textContent=activityLines.map(([key,text])=>(key?tt(key):"")+text).join("\n")||tt("idle");
+ output.scrollTop=output.scrollHeight;
+}
+function recordActivity(key,text=""){
+ activityLines.push([key,text]);
+ if(activityLines.length>120)activityLines.shift();
+ renderActivity();
+}
 function handle(e){
  switch(e.type){
-  case"user":{cur=null;const d=add("m u",e.text);
+  case"user":{activityLines=[];renderActivity();cur=null;const d=add("m u",e.text);
    for(const a of e.attachments||[]){const l=document.createElement("div");l.className="att";
     l.textContent=(a.kind==="image"?"🖼 ":"📎 ")+a.name+" · "+fmtSize(a.size)+" · "+(a.saved?tt("att_saved_as",{p:a.saved}):tt("att_not_saved"))+(a.notes&&a.notes.length?" · ⚠ "+a.notes.join("; "):"");d.appendChild(l)}
    break}
   case"status":cur=null;add("m st",e.text);break;
   case"assistant":cur=null;log.appendChild(renderAnswer(e.text));scroll();break;
-  case"delta":if(!cur)cur=add("m","");cur.textContent+=e.text;scroll();break;
+  case"activity":recordActivity(e.stage);break;
+  case"done":recordActivity("finished");break;
+  case"delta":if(!cur){recordActivity("writing");cur=add("m","")}cur.textContent+=e.text;scroll();break;
   case"message_end":if(cur){cur.replaceWith(renderAnswer(cur.textContent));scroll()}cur=null;break;
-  case"tool_call":add("t tool","▶ "+e.name+" "+JSON.stringify(e.args).slice(0,300));break;
-  case"tool_result":add("t tool","  "+e.output.slice(0,600));break;
-  case"info":add("t info",e.text);say(e.text);break;
-  case"error":add("t err",e.text);say(e.text,true);break;
-  case"reset":log.innerHTML="";cur=null;say("");break;
-  case"approval":{const d=document.createElement("div");d.className="ap"+(e.danger?" danger":"");d.id="ap"+e.id;
+  case"tool_call":recordActivity("","▶ "+e.name+" "+JSON.stringify(e.args).slice(0,300));add("t tool","▶ "+e.name+" "+JSON.stringify(e.args).slice(0,300));break;
+  case"tool_result":recordActivity("","↳ "+e.name+" "+e.output.slice(0,600));add("t tool","  "+e.output.slice(0,600));break;
+  case"info":recordActivity("",e.text);add("t info",e.text);say(e.text);break;
+  case"error":recordActivity("",e.text);add("t err",e.text);say(e.text,true);break;
+  case"reset":activityLines=[];renderActivity();log.innerHTML="";cur=null;say("");break;
+  case"approval":{recordActivity("waiting");const d=document.createElement("div");d.className="ap"+(e.danger?" danger":"");d.id="ap"+e.id;
    if(e.banner){const bn=document.createElement("div");bn.className="banner";bn.textContent="⚠ "+e.banner;d.appendChild(bn)}
    const pre=document.createElement("pre");pre.textContent=e.text;d.appendChild(pre);
-   for(const[k,a,c]of[["allow",true,"p"],["deny",false,""]]){const b=document.createElement("button");b.textContent=tt(k);b.className=c;b.style.marginRight="8px";
+   for(const[k,a,c]of[["allow",true,"p"],["deny",false,""]]){const b=document.createElement("button");b.dataset.i18n=k;b.textContent=tt(k);b.className=c;b.style.marginRight="8px";
     b.onclick=()=>api("approve",{id:e.id,allow:a});d.appendChild(b)}
    log.appendChild(d);scroll();break}
-  case"approval_done":{const d=$("ap"+e.id);if(d){d.className="ap done";d.innerHTML="";d.textContent=tt(e.allow?"approved":"denied")}break}
+  case"approval_done":{recordActivity(e.allow?"approved":"denied");const d=$("ap"+e.id);if(d){d.className="ap done";d.innerHTML="";d.textContent=tt(e.allow?"approved":"denied")}break}
  }}
-function fmt(t){return new Date(t*1000).toLocaleString(LANG==="pt_br"?"pt-BR":"en-US")}
+function fmt(t){return new Date(t*1000).toLocaleString(document.documentElement.lang)}
 async function loadSessions(){
  const r=await api("sessions"),box=$("sessions");box.innerHTML="";
  $("sess-folder").textContent=tt("saved_in",{f:r.folder});
@@ -196,10 +250,12 @@ function render(){
   if(!modelsLoaded){modelsLoaded=true;loadModels()}
   syncModel();
   $("offer").hidden=!st.offer_agents;
-  $("send").disabled=st.busy;$("stop").disabled=!st.busy;$("home").disabled=st.busy;$("newchat").disabled=st.busy;
-  // "Thinking..." while the agent works; hidden while it waits for the user's decision on a dialog
-  const waiting=!!document.querySelector(".ap button");
-  $("thinking").hidden=!(st.busy&&!waiting);
+  $("send").disabled=st.busy;$("stop").disabled=!st.busy;
+  for(const id of ["home","newchat"]){
+   const b=$(id);b.setAttribute("aria-disabled",String(!!st.busy));
+   if(st.busy)b.setAttribute("aria-description",tt("busy_tip"));else b.removeAttribute("aria-description");
+  }
+  $("thinking").textContent=tt(st.busy?(document.querySelector(".ap button")?"waiting":"thinking"):"activity");
  }else{
   const li=$("login-info");li.textContent=st.logged_in?(st.who?tt("connected_as",{who:st.who}):tt("connected")):tt("not_connected");li.className="info"+(st.logged_in?" ok":"");
   const di=$("dir-info");di.textContent=st.root?"✔ "+st.root:tt("no_dir");di.className="info"+(st.root?" ok":"");
@@ -215,9 +271,9 @@ async function loadModels(){
  shown="";syncModel()}
 function syncModel(){
  const m=models.find(x=>x.slug===st.model);if(!m)return;
- const key=m.slug+"|"+st.effort;if(key===shown&&$("model").value===m.slug)return;shown=key;
+ const key=LANG+"|"+m.slug+"|"+st.effort;if(key===shown&&$("model").value===m.slug)return;shown=key;
  $("model").value=m.slug;const ef=$("effort");ef.innerHTML="";
- for(const e of m.efforts){const o=document.createElement("option");o.value=e;o.textContent=e;ef.appendChild(o)}
+ for(const e of m.efforts){const o=document.createElement("option");o.value=e;o.textContent=tt(e);ef.appendChild(o)}
  ef.value=st.effort}
 async function poll(){
  try{const r=await api("events?since="+next);next=r.next;r.events.forEach(handle);st=r.status;
@@ -233,7 +289,13 @@ $("f").onsubmit=async ev=>{ev.preventDefault();const t=$("in").value.trim();if(!
 $("in").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("f").requestSubmit()}};
 $("stop").onclick=()=>api("stop",{});
 $("login").onclick=()=>{say(tt("opening_login"));api("login",{})};
-document.querySelectorAll("#langs button").forEach(b=>b.onclick=async()=>{await api("lang",{lang:b.dataset.lang})});
+async function changeLanguage(lang){
+ try{const r=await api("lang",{lang});if(r.error)throw Error(r.error);
+  st.lang=lang;render()
+ }catch(e){$("language").value=LANG;alert(e.message)}
+}
+document.querySelectorAll("#langs button").forEach(b=>b.onclick=()=>changeLanguage(b.dataset.lang));
+$("language").onchange=e=>changeLanguage(e.target.value);
 $("model").onchange=async e=>{const r=await api("model",{model:e.target.value});if(r.error)alert(r.error)};
 $("effort").onchange=async e=>{const r=await api("model",{model:$("model").value,effort:e.target.value});if(r.error)alert(r.error)};
 $("ag-yes").onclick=()=>api("agents",{action:"create"});
@@ -245,8 +307,8 @@ try{if(localStorage.getItem("showcmds")==="0")$("showcmds").checked=false}catch(
 $("showcmds").onchange=()=>{try{localStorage.setItem("showcmds",$("showcmds").checked?"1":"0")}catch(e){}applyCmds()};
 applyCmds();
 $("go-start").onclick=async()=>{const r=await api("start",{});if(r.error)say(r.error,true)};
-$("newchat").onclick=async()=>{const r=await api("start",{});if(r.error)alert(r.error)};
-$("home").onclick=async()=>{const r=await api("home",{});if(r.error)alert(r.error)};
+$("newchat").onclick=async()=>{if(st.busy)return;const r=await api("start",{});if(r.error)alert(r.error)};
+$("home").onclick=async()=>{if(st.busy)return;const r=await api("home",{});if(r.error)alert(r.error)};
 /* ---------- attachments ---------- */
 const LIM={files:8,file:10*1024*1024,total:25*1024*1024,side:2000};  // same limits as the server; big images are shrunk first
 let pending=[];  // {name,mime,size,data(base64),save,thumb}

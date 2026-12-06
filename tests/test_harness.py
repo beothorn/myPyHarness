@@ -131,6 +131,7 @@ class FakeBackend(BaseHTTPRequestHandler):
         has_result = any(i.get("type") == "function_call_output" for i in body["input"])
         if not has_result:
             out = sse(
+                {"type": "response.in_progress"},
                 {"type": "response.output_item.done", "item": {
                     "type": "function_call", "id": "fc_1", "name": "write_file", "call_id": "c1",
                     "arguments": json.dumps({"path": "hi.txt", "content": "hi"})}},
@@ -164,6 +165,8 @@ class AgentLoopTest(unittest.TestCase):
                 self.assertEqual(open(os.path.join(d, "hi.txt")).read(), "hi")
                 self.assertEqual(len(asked), 1)  # write needed approval
                 self.assertEqual(events[-1]["type"], "done")
+                self.assertEqual([e["stage"] for e in events if e["type"] == "activity"],
+                                 ["request", "processing", "request"])
                 self.assertFalse([e for e in events if e["type"] == "error"])
                 hdr, body = FakeBackend.requests[0]
                 self.assertEqual({k.lower(): v for k, v in hdr.items()}["chatgpt-account-id"], "acct")
@@ -288,7 +291,7 @@ class HtmlAndAgentsMdTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             app, proj = self._app(d)
             ins = app.agent.instructions(empty_chat=True)
-            self.assertTrue(ins.startswith("LANGUAGE: always reply to the user in English"))  # language comes first
+            self.assertTrue(ins.startswith("LANGUAGE: By default, reply to the user in English"))  # language comes first
             self.assertIn("do NOT write Markdown", ins)
             self.assertIn("cdnjs.cloudflare.com", ins)
             self.assertNotIn("read it with read_file", ins)  # no file -> nothing to read
@@ -493,21 +496,28 @@ class VersionTests(unittest.TestCase):
 
 
 class LanguageTests(unittest.TestCase):
-    def test_every_key_exists_in_both_languages_with_same_placeholders(self):
+    def test_all_languages_have_the_same_keys_and_placeholders(self):
         import string
         from pyharness import i18n
-        en, pt = i18n.M["en"], i18n.M["pt_br"]
-        self.assertEqual(set(en), set(pt))
-        for k in en:
-            f = lambda s: sorted(x[1] for x in string.Formatter().parse(s) if x[1])
-            self.assertEqual(f(en[k]), f(pt[k]), k)
-            self.assertNotEqual(en[k], pt[k], k)  # actually translated
+
+        def placeholders(text):
+            return sorted(field for _, field, _, _ in string.Formatter().parse(text) if field)
+
+        english = i18n.M["en"]
+        for lang in i18n.LANGS:
+            translated = i18n.M[lang]
+            self.assertEqual(english.keys(), translated.keys())
+            for key, value in english.items():
+                self.assertEqual(placeholders(value), placeholders(translated[key]), (lang, key))
+                if lang == "pt_br":
+                    self.assertNotEqual(value, translated[key], key)
 
     def test_language_instruction_and_prompts_follow_the_language(self):
         with tempfile.TemporaryDirectory() as d:
             for lang, want_rule, want_cmd, want_banner in (
                     ("en", "reply to the user in English", "RUN COMMAND", "wants to read content"),
-                    ("pt_br", "Brazilian Portuguese", "EXECUTAR COMANDO", "quer ler conteúdo")):
+                    ("pt_br", "Brazilian Portuguese", "EXECUTAR COMANDO", "quer ler conteúdo"),
+                    ("de", "German", "BEFEHL AUSFÜHREN", "möchte außerhalb")):
                 prompts = []
                 ag = Agent(d, FakeAuth(), "m", lambda e: None, lambda s, b=None: prompts.append((s, b)) or False, lang=lang)
                 self.assertTrue(ag.instructions().startswith("LANGUAGE:"))

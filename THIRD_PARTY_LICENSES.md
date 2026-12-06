@@ -11,6 +11,7 @@ Exact file hashes and sources are in `pyharness/vendor/MANIFEST.json`. Regenerat
 
 | Component | Version | Licence | Where |
 |---|---|---|---|
+| Highlight.js | 11.11.1 | BSD-3-Clause | `pyharness/vendor/highlight/LICENSE` |
 | D3 | 7.9.2 | ISC | `pyharness/vendor/d3/` |
 | ... embeds InternMap | 2.0.3 | ISC | inside `d3.min.js` |
 | ... embeds Delaunator | 5.1.0 | ISC | inside `d3.min.js` |

@@ -12,6 +12,7 @@ MAX_STEPS = 40
 MAX_IMAGES = 6  # images kept in the conversation context; older ones are replaced by a note (keeps requests and sessions small)
 
 HTML_RULES = """OUTPUT FORMAT (important): do NOT write Markdown. Write every answer as HTML that is inserted into the chat page: a fragment only (no html/head/body tags, no code fences). Use p, h3, ul/ol, table, pre+code (escape < > & inside code as entities), b, a.
+For code snippets use <pre><code class="language-python"> with the matching Highlight.js language (e.g. dockerfile, bash, python, javascript, java, rust, c). The harness colors code automatically.
 When it helps the user you may write advanced HTML: styled blocks (style), button, inline svg diagrams and charts, and script for interactive widgets. Your HTML runs in a sandboxed iframe: JavaScript works, and you may load libraries with script src only from https://cdnjs.cloudflare.com or https://cdn.jsdelivr.net. Network requests (fetch, XHR, images or fonts from other hosts) are blocked, and the page cannot touch the project files or the harness; widgets keep their state in memory only.
 Theme CSS variables are available: var(--fg) var(--bg) var(--card) var(--bd) var(--acc) var(--mut) var(--ok) var(--bad). The background is transparent and dark mode switches automatically, so use these variables instead of fixed colors. Avoid 100vh and position:fixed: the frame grows to fit its content (max about 1600px tall).
 BUNDLED LIBRARIES (offline, preferred over CDNs; load them with these absolute paths):
@@ -120,7 +121,8 @@ class Agent:
             for _ in range(MAX_STEPS):
                 items, _usage = llm.stream(
                     self.auth, self.model, instructions, self.history, tools.specs(),
-                    lambda d: self.emit({"type": "delta", "text": d}), self.cancel, self.effort)
+                    lambda d: self.emit({"type": "delta", "text": d}), self.cancel, self.effort,
+                    on_activity=lambda stage: self.emit({"type": "activity", "stage": stage}))
                 self.emit({"type": "message_end"})
                 for k, f in (("in", "input_tokens"), ("out", "output_tokens")):
                     self.tokens[k] += int((_usage or {}).get(f) or 0)

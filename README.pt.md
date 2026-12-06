@@ -1,6 +1,6 @@
 # myPyHarness (Português)
 
-**Versão 1.1.0** · [Baixe a versão mais recente aqui](https://github.com/beothorn/myPyHarness/releases/latest/download/myPyHarness.zip) (um zip de todo o repositório)
+**Versão 1.2.0** · [Baixe a v1.2.0](https://github.com/beothorn/myPyHarness/releases/download/v1.2.0/myPyHarness.zip) · [Baixe a versão mais recente aqui](https://github.com/beothorn/myPyHarness/releases/latest/download/myPyHarness.zip) (um zip de todo o repositório)
 
 **Um *harness* de agente de IA simples: é só soltar numa pasta e usar.**
 Python puro, só biblioteca padrão: nada para instalar, sem `pip`, sem executáveis.
@@ -31,7 +31,9 @@ O myPyHarness é o oposto: alguns arquivos Python que você copia para perto do 
 - **Você no controle.** Toda gravação, edição, acesso a URL e comando de shell pede confirmação; não existe opção de aprovar tudo automaticamente. Os comandos mostram o comando em si, uma explicação em linguagem simples e a pasta. O agente é informado da sua decisão. Ler, alterar ou executar algo **fora da pasta de trabalho** aparece em vermelho, com um aviso no topo ("O agente quer ler conteúdo, certifique-se de que não é conteúdo sensível").
 - **Sessões salvas** a cada resposta, para continuar depois pela tela inicial.
 - **Onboarding de `AGENTS.md`.** Em uma pasta sem o arquivo, o agente oferece uma entrevista sobre o projeto e o escreve. Se já existir, uma conversa nova e vazia manda o modelo lê-lo primeiro.
-- **Inglês e português do Brasil (`pt_br`).** Escolha o idioma na primeira tela; todos os diálogos seguem a escolha, e as respostas do modelo também. A escolha fica salva.
+- **Inglês, português do Brasil e alemão.** Escolha o idioma na tela inicial ou no cabeçalho do chat. A escolha fica salva e define o idioma padrão das respostas. Você também pode pedir outro idioma na conversa.
+- **Atividade ao vivo.** Clique em **Pensando...** acima da caixa de mensagem para acompanhar solicitações ao modelo, ferramentas, resultados e pedidos de aprovação. Ao final, clique em **Atividade** para consultar o registro.
+- **Trechos de código.** Highlight.js colore o código offline, incluindo Dockerfile, Bash, Python, JavaScript, Java, Rust e C.
 - **Chat em largura total** com o indicador "Pensando..." enquanto o agente trabalha.
 - **Visão limpa ou completa.** O botão **Mostrar comandos** no cabeçalho (ligado por padrão) alterna entre a visão completa, para revisar exatamente o que foi executado, e uma visão limpa só com as mensagens trocadas. Diálogos de permissão que esperam por você sempre continuam visíveis. A escolha fica salva no navegador.
 
@@ -45,7 +47,7 @@ O myPyHarness é o oposto: alguns arquivos Python que você copia para perto do 
    ```
 
    (No Windows, `py harness.py` também funciona.) O navegador abre o app.
-3. Na tela inicial, escolha o idioma (English / Português (BR)) e depois:
+3. Na tela inicial, escolha o idioma (English / Português (BR) / Deutsch) e depois:
    1. **Login**: entre com a sua conta ChatGPT.
    2. **Escolher diretório**: escolha a pasta do projeto em que o agente pode trabalhar.
    3. **Iniciar**: fica habilitado quando os dois passos estão prontos.
@@ -61,7 +63,7 @@ As conversas anteriores aparecem em "Sessões anteriores" na tela inicial. Ficam
 | `--cli` | Chat no terminal em vez da interface web |
 | `--model NOME` | Modelo inicial (padrão: o primeiro da sua conta; ou variável `HARNESS_MODEL`) |
 | `--effort low\|medium\|high` | Nível de raciocínio inicial |
-| `--lang en\|pt_br` | Idioma (a interface web lembra a última escolha; padrão `en`) |
+| `--lang en\|pt_br\|de` | Idioma (a interface web lembra a última escolha; padrão `en`) |
 | `--port N` / `--no-browser` | Porta da interface / não abrir o navegador |
 | `--login` / `--logout` | Apenas entrar / sair |
 

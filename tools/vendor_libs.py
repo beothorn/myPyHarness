@@ -28,6 +28,7 @@ PINS = {
     # only read for their licence texts (code that is embedded inside the bundles above)
     "internmap": "2.0.3", "delaunator": "5.1.0", "robust-predicates": "3.0.3",
     "lemonadejs": "5.3.6", "jstat": "1.9.6", "bessel": "1.0.2",
+    "@highlightjs/cdn-assets": "11.11.1",
     # scientific plotting, maths typesetting, numerics
     "plotly.js-dist-min": "4.3.1", "plotly.js-locales": "4.3.1", "katex": "0.19.1", "mathjs": "15.3.0",
     # licence texts of code embedded in the Plotly bundle (Plotly itself kept notices for these inside the file)
@@ -170,7 +171,13 @@ def three_closure():
     return files
 
 
+def bundle_highlight():
+    for name in ("highlight.min.js", "languages/dockerfile.min.js", "styles/github.min.css", "styles/github-dark.min.css", "LICENSE"):
+        copy("highlight/" + name, "@highlightjs/cdn-assets", name)
+
+
 def main():
+    bundle_highlight()
     # --- D3
     copy("d3/d3.min.js", "d3", "dist/d3.min.js")
     copy("d3/LICENSE", "d3", "LICENSE")
@@ -250,7 +257,7 @@ def main():
     with open(os.path.join(OUT, "MANIFEST.json"), "w", encoding="utf-8") as f:
         json.dump({"versions": {k: PINS[k] for k in ("d3", "three", "jspreadsheet-ce", "jsuites",
                                                       "@jspreadsheet/formula", "material-icons",
-                                                      "plotly.js-dist-min", "katex", "mathjs")},
+                                                      "plotly.js-dist-min", "katex", "mathjs", "@highlightjs/cdn-assets")},
                    "files": dict(sorted(manifest.items()))}, f, indent=1)
     text = third_party()  # build first: a failure must never leave a truncated licence file behind
     with open(os.path.join(ROOT, "THIRD_PARTY_LICENSES.md"), "w", encoding="utf-8") as f:
@@ -287,6 +294,7 @@ Exact file hashes and sources are in `pyharness/vendor/MANIFEST.json`. Regenerat
 
 | Component | Version | Licence | Where |
 |---|---|---|---|
+| Highlight.js | {P['@highlightjs/cdn-assets']} | BSD-3-Clause | `pyharness/vendor/highlight/LICENSE` |
 | D3 | {P['d3']} | ISC | `pyharness/vendor/d3/` |
 | ... embeds InternMap | {P['internmap']} | ISC | inside `d3.min.js` |
 | ... embeds Delaunator | {P['delaunator']} | ISC | inside `d3.min.js` |

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""myPyHarness entry point.  Usage:  python harness.py [--cli] [--login] [--dir PATH] [--lang en|pt_br]"""
+"""myPyHarness entry point.  Usage:  python harness.py [--cli] [--login] [--dir PATH] [--lang en|pt_br|de]"""
 import argparse
 import os
 import sys
@@ -39,7 +39,7 @@ def run_cli(root, model, effort, lang):
         if banner:
             print("!" * 60 + "\n" + tr("cli.warning") + banner + "\n" + "!" * 60)
         print(summary)
-        return input(tr("cli.allow")).strip().lower() in ("s", "y")
+        return input(tr("cli.allow")).strip().lower() in ("s", "y", "j")
 
     if not model:
         try:

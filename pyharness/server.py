@@ -46,6 +46,11 @@ if(h&&h!==last){last=h;parent.postMessage({pyharness:"h",h:h},"*")}}
 addEventListener("DOMContentLoaded",function(){new ResizeObserver(send).observe(document.body);send()});addEventListener("load",send);
 window.harness={ask:function(t){parent.postMessage({pyharness:"ask",text:String(t)},"*")}}})();
 </script></head><body>"""
+CODE_HIGHLIGHT = """<link rel="stylesheet" href="/vendor/highlight/styles/github.min.css" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="/vendor/highlight/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
+<script defer src="/vendor/highlight/highlight.min.js"></script>
+<script defer src="/vendor/highlight/languages/dockerfile.min.js"></script>
+<script>addEventListener("DOMContentLoaded", () => { if (window.hljs) hljs.highlightAll() });</script>"""
 WIDGET_TAIL = "</body></html>"
 MAX_WIDGETS = 300
 
@@ -150,7 +155,7 @@ class App:
         with self.lock:
             self.events.append(ev)
             t = ev["type"]
-            if not self.started:
+            if not self.started or t == "activity":
                 return
             if t == "delta":
                 self._abuf += ev["text"]
@@ -431,7 +436,10 @@ def make_handler(app, port):
                 html = app.widgets.get(u.path[len("/widget/"):])
                 if html is None:
                     return self._send(404, {"error": "not found"})
-                body = (WIDGET_HEAD + html + WIDGET_TAIL).encode("utf-8")
+                head = WIDGET_HEAD
+                if "<pre" in html.lower():
+                    head = head.replace("</head>", CODE_HIGHLIGHT + "</head>")
+                body = (head + html + WIDGET_TAIL).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))

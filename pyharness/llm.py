@@ -86,7 +86,7 @@ def fetch_models(auth, base_url=None):
 
 
 def stream(auth, model, instructions, input_items, tools, on_delta, cancel,
-           effort="medium", base_url=None):
+           effort="medium", base_url=None, on_activity=None):
     """Run one model turn. Returns (output_items, usage)."""
     base_url = base_url or BASE_URL
     body = json.dumps({
@@ -104,6 +104,8 @@ def stream(auth, model, instructions, input_items, tools, on_delta, cancel,
 
     resp = None
     for attempt in range(3):
+        if on_activity:
+            on_activity("retry" if attempt else "request")
         headers = _headers(auth, "text/event-stream")
         headers["Content-Type"] = "application/json"
         headers["session_id"] = str(uuid.uuid4())
@@ -147,7 +149,9 @@ def stream(auth, model, instructions, input_items, tools, on_delta, cancel,
             except ValueError:
                 continue
             t = ev.get("type", "")
-            if t == "response.output_text.delta":
+            if t == "response.in_progress" and on_activity:
+                on_activity("processing")
+            elif t == "response.output_text.delta":
                 on_delta(ev.get("delta", ""))
             elif t == "response.output_item.done":
                 items.append(ev["item"])
