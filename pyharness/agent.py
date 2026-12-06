@@ -4,7 +4,7 @@ import os
 import platform
 import threading
 
-from . import llm, tools
+from . import errors, llm, tools
 from .i18n import t
 from .tools import Sandbox, ToolError
 
@@ -146,7 +146,8 @@ class Agent:
             self.emit({"type": "info", "text": t(self.lang, "agent.stopped")})
         except Exception as e:  # auth, network, model errors
             hint = t(self.lang, "agent.model_hint") if "not supported" in str(e) or "model_not_found" in str(e) else ""
-            self.emit({"type": "error", "text": f"{type(e).__name__}: {e}{hint}"})
+            text = errors.describe(str(e), self.lang) if isinstance(e, llm.LLMError) else f"{type(e).__name__}: {e}"
+            self.emit({"type": "error", "text": f"{text}{hint}"})
         finally:
             self.emit({"type": "done"})
 

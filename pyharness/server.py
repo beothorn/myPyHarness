@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import attachments as attachments_module, i18n, llm, status
+from . import attachments as attachments_module, errors, i18n, llm, status
 from .agent import Agent, agents_md
 from .auth import Auth
 from .sessions import SessionStore
@@ -241,7 +241,9 @@ class App:
         try:
             payload = status.fetch_usage(self.auth)
         except Exception as e:
-            err = f"{type(e).__name__}: {e}"
+            # a failed usage query is a red error with the parsed details, not a normal status card
+            self.emit({"type": "error", "text": errors.describe(str(e), self.lang) if isinstance(e, llm.LLMError) else f"{type(e).__name__}: {e}"})
+            return
         a = self.agent
         self.emit({"type": "status", "text": status.format_status(
             payload, err, self.auth.who(), a.model, a.effort, a.tokens, self.lang)})

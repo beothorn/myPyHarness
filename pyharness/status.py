@@ -69,8 +69,8 @@ def _label(mins, lang):
     return t(lang, "w.hours", h=f"{mins / 60:.0f}") if mins >= 120 else t(lang, "w.mins", m=f"{mins:.0f}")
 
 
-def _remaining(ts, lang):
-    secs = int(ts - time.time())
+def _remaining(ts, lang, now=None):
+    secs = int(ts - (time.time() if now is None else now))
     if secs <= 0:
         return t(lang, "t.now")
     d, r = divmod(secs, 86400)

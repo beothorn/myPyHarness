@@ -1440,6 +1440,107 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             self.assertEqual(text, "## Sheet: T\n2025-03-15\t0.256\t3.14159265358979", name)  # a real date, and full numeric precision
 
 
+class ErrorMessageTests(unittest.TestCase):
+    """API failures become a readable red message instead of a raw JSON blob."""
+    RAW = ('HTTP 429: {"error":{"type":"usage_limit_reached","message":"The usage limit has been reached","plan_type":"plus",'
+           '"resets_at":1796572152,"eligible_promo":null,"limit_window_minutes":300,"resets_in_seconds":596}}')
+    NOW = 1796572152 - 596
+
+    def test_usage_limit_payload_from_the_real_backend(self):
+        from pyharness.errors import describe
+        en = describe("LLMError: " + self.RAW, "en", now=self.NOW)
+        lines = en.splitlines()
+        self.assertEqual(lines[0], "Usage limit reached")
+        self.assertEqual(lines[1], "• plan plus · 5-hour window")
+        self.assertRegex(lines[2], r"^• Resets in 9min \(\d\d/\d\d \d\d:\d\d\)$")
+        self.assertEqual(lines[3], "The server says: The usage limit has been reached")
+        self.assertIn("pick another model", lines[4])
+        self.assertNotIn("{", en)  # no raw JSON left
+        pt = describe(self.RAW, "pt_br", now=self.NOW)
+        self.assertTrue(pt.startswith("Limite de uso atingido\n• plano plus · Janela de 5 horas\n• Renova em 9min"))
+        self.assertTrue(describe(self.RAW, "de", now=self.NOW).startswith("Nutzungslimit erreicht"))
+        # only resets_at (no resets_in_seconds) and only resets_in_seconds (no resets_at) both give the reset time
+        no_in = self.RAW.replace(',"resets_in_seconds":596', "")
+        no_at = self.RAW.replace('"resets_at":1796572152,', "")
+        self.assertEqual(describe(no_in, "en", now=self.NOW).splitlines()[2][:16], "• Resets in 9min")
+        self.assertEqual(describe(no_at, "en", now=self.NOW).splitlines()[2][:16], "• Resets in 9min")
+
+    def test_other_shapes_and_fallbacks(self):
+        from pyharness.errors import describe, parse_http_error
+        d = describe('HTTP 400: {"detail":"The \'x\' model is not supported when using Codex with a ChatGPT account."}', "en")
+        self.assertEqual(d, "Request failed (HTTP 400)\nThe server says: The 'x' model is not supported when using Codex with a ChatGPT account.")
+        d = describe('HTTP 400: {"error":{"type":"invalid_request_error","code":"model_not_found","message":"nope"}}', "en")
+        self.assertIn("Error type: invalid_request_error", d)
+        self.assertIn("Not authorised (HTTP 401)", describe('HTTP 401: {"error":{"message":"expired"}}', "en"))
+        self.assertIn("sign in again", describe('HTTP 401: {}', "en"))
+        self.assertEqual(describe("HTTP 500: <html>oops</html>", "en"), "Request failed (HTTP 500)\nThe server says: <html>oops</html>")  # not JSON
+        cut = describe(self.RAW[:90], "en")  # a response cut off in the middle still yields a readable message
+        self.assertTrue(cut.startswith("Too many requests (HTTP 429)") and "{" not in cut.split("\n")[0])
+        self.assertEqual(describe("Network error: timed out", "en"), "Network error: timed out")  # not an HTTP error: unchanged
+        self.assertEqual(parse_http_error("HTTP 429: not json"), (429, None))
+        self.assertEqual(parse_http_error("nothing"), (None, None))
+        self.assertEqual(describe('HTTP 429: {"error":"plain string","x":[1]}', "en").splitlines()[1:], ["The server says: plain string", describe("HTTP 429: {}", "en").splitlines()[-1]])
+
+    def test_agent_shows_the_parsed_error(self):
+        class Limit(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                body = json.dumps({"error": {"type": "usage_limit_reached", "message": "The usage limit has been reached", "plan_type": "plus",
+                                             "limit_window_minutes": 300, "resets_in_seconds": 600}}).encode()
+                self.send_response(429)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+        srv = HTTPServer(("127.0.0.1", 0), Limit)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        orig = llm.BASE_URL
+        llm.BASE_URL = f"http://127.0.0.1:{srv.server_address[1]}"
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                events = []
+                t0 = time.time()
+                for lang, want in (("en", "Usage limit reached"), ("pt_br", "Limite de uso atingido")):
+                    Agent(d, FakeAuth(), "m", events.append, lambda s, b=None: True, lang=lang).run("hi")
+                    err = [e for e in events if e["type"] == "error"][-1]["text"]
+                    self.assertTrue(err.startswith(want), err)
+                    self.assertNotIn("LLMError", err)
+                    self.assertNotIn('{"error"', err)
+                self.assertLess(time.time() - t0, 3)  # no pointless retry/backoff for a spent usage limit
+        finally:
+            llm.BASE_URL = orig
+            srv.shutdown()
+
+    def test_failed_status_is_a_red_error_not_a_status_card(self):
+        from pyharness import status
+        from pyharness.server import App
+        with tempfile.TemporaryDirectory() as d:
+            app = App(None, "m", "low", os.path.join(d, "sess"), "pt_br")
+            app.auth = app.agent.auth = FakeAuth()
+            orig = status.fetch_usage
+            try:
+                def boom(auth):
+                    raise llm.LLMError(self.RAW)
+                status.fetch_usage = boom
+                app.show_status()
+                self.assertEqual([e["type"] for e in app.events], ["error"])
+                self.assertTrue(app.events[0]["text"].startswith("Limite de uso atingido\n• plano plus · Janela de 5 horas"))
+                status.fetch_usage = lambda auth: {"plan_type": "plus", "rate_limit": {"primary_window": {"used_percent": 10, "limit_window_seconds": 18000}}}
+                app.show_status()
+                self.assertEqual(app.events[-1]["type"], "status")  # success still shows the normal card
+            finally:
+                status.fetch_usage = orig
+
+    def test_errors_are_styled_red_and_readable_in_the_ui(self):
+        from pyharness import server
+        css = server.UI.split(".t.err{")[1].split("}")[0]
+        self.assertIn("color:var(--bad)", css)
+        self.assertIn("background:rgba(207,34,46", css)  # tinted so it stands out
+        self.assertIn("font:14px", css)  # a readable font, not the tool-line monospace
+
+
 class SessionTests(unittest.TestCase):
     def test_save_and_resume(self):
         import time

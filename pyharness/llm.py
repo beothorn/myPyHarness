@@ -41,7 +41,7 @@ def get_json(auth, url, extra_headers=None):
             if e.code == 401 and attempt == 0:
                 auth.refresh(force=True)
                 continue
-            raise LLMError(f"HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:500]}")
+            raise LLMError(f"HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:4000]}")
         except urllib.error.URLError as e:
             raise LLMError(f"Network error: {e.reason}")
         except ValueError:
@@ -114,11 +114,12 @@ def stream(auth, model, instructions, input_items, tools, on_delta, cancel,
             resp = urllib.request.urlopen(req, timeout=120)
             break
         except urllib.error.HTTPError as e:
-            text = e.read().decode("utf-8", "replace")[:1500]
+            text = e.read().decode("utf-8", "replace")[:4000]
             if e.code == 401 and attempt == 0:
                 auth.refresh(force=True)
                 continue
-            if e.code in (429, 500, 502, 503, 504) and attempt < 2:
+            # a spent usage limit will not clear in a few seconds: report it at once instead of retrying
+            if e.code in (429, 500, 502, 503, 504) and attempt < 2 and "usage_limit_reached" not in text:
                 time.sleep(2 * (attempt + 1))
                 continue
             raise LLMError(f"HTTP {e.code}: {text}")

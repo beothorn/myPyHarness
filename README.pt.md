@@ -1,6 +1,6 @@
 # myPyHarness (Português)
 
-**Versão 1.2.0** · [Baixe a v1.2.0](https://github.com/beothorn/myPyHarness/releases/download/v1.2.0/myPyHarness.zip) · [Baixe a versão mais recente aqui](https://github.com/beothorn/myPyHarness/releases/latest/download/myPyHarness.zip) (um zip de todo o repositório)
+**Versão 1.3.0** · [Baixe a v1.3.0](https://github.com/beothorn/myPyHarness/releases/download/v1.3.0/myPyHarness.zip) · [Baixe a versão mais recente aqui](https://github.com/beothorn/myPyHarness/releases/latest/download/myPyHarness.zip) (um zip de todo o repositório)
 
 **Um *harness* de agente de IA simples: é só soltar numa pasta e usar.**
 Python puro, só biblioteca padrão: nada para instalar, sem `pip`, sem executáveis.

@@ -1,6 +1,6 @@
 # myPyHarness
 
-**Version 1.2.0** · [Download v1.2.0](https://github.com/beothorn/myPyHarness/releases/download/v1.2.0/myPyHarness.zip) · [Download the latest version here](https://github.com/beothorn/myPyHarness/releases/latest/download/myPyHarness.zip) (a zip of the whole repository)
+**Version 1.3.0** · [Download v1.3.0](https://github.com/beothorn/myPyHarness/releases/download/v1.3.0/myPyHarness.zip) · [Download the latest version here](https://github.com/beothorn/myPyHarness/releases/latest/download/myPyHarness.zip) (a zip of the whole repository)
 
 **A simple AI agent harness you can just drop into a folder and use.**
 Pure Python standard library: nothing to install, no `pip`, no executables.
