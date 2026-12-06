@@ -14,13 +14,14 @@ import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 
-from . import office
+from . import keystore, office
 from .i18n import t as tr
 
 MAX_OUT = 30000
 MAX_WRITE = 2_000_000
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv"}
 PKG_DIR = os.path.dirname(os.path.abspath(__file__))
+KEYS_FILE = str(keystore.PATH)  # API keys: never reachable, like the login tokens
 
 
 class ToolError(Exception):
@@ -33,7 +34,8 @@ class Sandbox:
         self.cancel = None  # threading.Event set by the agent; lets Stop interrupt a running command
         self.allow_outside = False  # True only while running one call the user explicitly approved (red prompt)
         # Never reachable, even with approval: the login tokens would end up in the conversation.
-        self.blocked = [os.path.realpath(os.path.join(os.path.expanduser("~"), ".pyharness"))]
+        self.blocked = [os.path.realpath(os.path.join(os.path.expanduser("~"), ".pyharness")),
+                        os.path.realpath(KEYS_FILE)]
         # The harness' own source is read-only to the agent, so it cannot rewrite its guard rails.
         self.protected = [PKG_DIR, os.path.join(os.path.dirname(PKG_DIR), "harness.py"),
                           *extra_protected]
@@ -70,6 +72,12 @@ class Sandbox:
 
     def is_blocked(self, real):
         return any(real == b or self._inside(real, b) for b in self.blocked)
+
+    def mentions_blocked(self, command):
+        """Best effort: does a shell command name a credentials file/folder? (It cannot see names built at run time;
+        the user's approval of every command is the real guard.)"""
+        low = command.lower()
+        return any(os.path.basename(b).lower() in low for b in self.blocked)
 
     def real(self, rel):
         """Resolved path for `rel`, or None if it is not a valid path string."""
@@ -132,7 +140,9 @@ def _walk(sb, start):
     for d, dirs, files in os.walk(start):
         dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS)
         for f in sorted(files):
-            yield os.path.join(d, f)
+            full = os.path.join(d, f)
+            if not sb.is_blocked(os.path.realpath(full)):  # e.g. api_keys.json when the project is the harness folder
+                yield full
 
 
 # ---------------------------------------------------------------- file tools
@@ -372,6 +382,8 @@ def run_command(sb, command, explanation="", cwd=".", timeout=60):
     wd = sb.resolve(cwd)
     if not os.path.isdir(wd):
         raise ToolError("cwd is not a directory")
+    if sb.mentions_blocked(command):
+        raise ToolError("this command names a file that is never accessible to the agent (it holds credentials)")
     timeout = max(1, min(int(timeout), 300))
     kw = {"start_new_session": True} if os.name != "nt" else {"creationflags": 0x08000000}  # CREATE_NO_WINDOW
     try:

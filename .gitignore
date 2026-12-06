@@ -8,4 +8,6 @@ __pycache__/
 # Local credentials/config, just in case
 .pyharness/
 auth.json
+api_keys.json
+api_keys.json.tmp
 .env

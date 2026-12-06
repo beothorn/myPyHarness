@@ -2,14 +2,14 @@
 import json
 import time
 
-from . import llm
 from .i18n import t
 
 USAGE_URL = "https://chatgpt.com/backend-api/wham/usage"
 
 
-def fetch_usage(auth):
-    return llm.get_json(auth, USAGE_URL, {"User-Agent": "codex-cli", "OAI-Product-Sku": "codex"})
+def fetch_usage(provider):
+    """Usage of a ChatGPT-plan provider (it needs the provider's signed requests)."""
+    return provider.get_json(USAGE_URL, {"User-Agent": "codex-cli", "OAI-Product-Sku": "codex"})
 
 
 def _num(x):
@@ -92,6 +92,8 @@ def format_status(payload, error, who, model, effort, tokens, lang="en"):
     lines.append(t(lang, "st.model", model=model or t(lang, "st.none"), effort=effort))
     if error:
         lines.append(t(lang, "st.error", err=error))
+    elif payload is None:
+        lines.append(t(lang, "st.no_usage"))
     elif isinstance(payload, dict):
         ws = windows(payload)
         for used, mins, reset in ws:

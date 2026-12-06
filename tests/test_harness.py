@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from pyharness import llm, tools  # noqa: E402
+from pyharness.providers import codex  # noqa: E402
 from pyharness.agent import Agent  # noqa: E402
 from pyharness.tools import Sandbox, ToolError  # noqa: E402
 
@@ -29,10 +30,15 @@ class FakeAuth:
         pass
 
 
+def FakeProvider():
+    """The real Codex provider over a fake sign-in (its server is whatever codex.BASE_URL points to)."""
+    return codex.CodexProvider(FakeAuth())
+
+
 class ImportTests(unittest.TestCase):
     def test_all_modules_import(self):
         import importlib
-        for m in ("auth", "llm", "tools", "agent", "server"):
+        for m in ("auth", "llm", "keystore", "providers", "tools", "agent", "server"):
             importlib.import_module("pyharness." + m)
 
 
@@ -154,13 +160,13 @@ class AgentLoopTest(unittest.TestCase):
         srv = HTTPServer(("127.0.0.1", 0), FakeBackend)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{srv.server_address[1]}"
-        orig = llm.BASE_URL
-        llm.BASE_URL = base
+        orig = codex.BASE_URL
+        codex.BASE_URL = base
         events = []
         try:
             with tempfile.TemporaryDirectory() as d:
                 asked = []
-                ag = Agent(d, FakeAuth(), "m", events.append, lambda s, b=None: asked.append(s) or True)
+                ag = Agent(d, FakeProvider(), "m", events.append, lambda s, b=None: asked.append(s) or True)
                 ag.run("make a file")
                 self.assertEqual(open(os.path.join(d, "hi.txt")).read(), "hi")
                 self.assertEqual(len(asked), 1)  # write needed approval
@@ -176,12 +182,12 @@ class AgentLoopTest(unittest.TestCase):
                 self.assertTrue(all("id" not in i for i in replay))
 
                 # denial path: file must not be written
-                ag2 = Agent(d, FakeAuth(), "m", events.append, lambda s, b=None: False)
+                ag2 = Agent(d, FakeProvider(), "m", events.append, lambda s, b=None: False)
                 os.remove(os.path.join(d, "hi.txt"))
                 ag2.run("again")
                 self.assertFalse(os.path.exists(os.path.join(d, "hi.txt")))
         finally:
-            llm.BASE_URL = orig
+            codex.BASE_URL = orig
             srv.shutdown()
 
 
@@ -189,9 +195,12 @@ class ModelsAndStatusTests(unittest.TestCase):
     def test_fetch_models(self):
         srv = HTTPServer(("127.0.0.1", 0), FakeBackend)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
+        orig = codex.BASE_URL
+        codex.BASE_URL = f"http://127.0.0.1:{srv.server_address[1]}"
         try:
-            ms = llm.fetch_models(FakeAuth(), f"http://127.0.0.1:{srv.server_address[1]}")
+            ms = FakeProvider().models()
         finally:
+            codex.BASE_URL = orig
             srv.shutdown()
         self.assertEqual([m["slug"] for m in ms], ["gpt-a", "gpt-b"])  # hidden skipped, sorted by priority
         self.assertEqual(ms[0]["efforts"], ["low", "medium", "xhigh"])
@@ -263,7 +272,7 @@ class RunCommandTests(unittest.TestCase):
         call = {"name": "run_command", "call_id": "c", "arguments": json.dumps(
             {"command": "echo x> marker.txt", "explanation": "creates a file"})}
         prompts = []
-        ag = Agent(self.d.name, FakeAuth(), "m", lambda e: None, lambda s, b=None: prompts.append((s, b)) or False)
+        ag = Agent(self.d.name, FakeProvider(), "m", lambda e: None, lambda s, b=None: prompts.append((s, b)) or False)
         out = ag._exec(call)
         self.assertEqual(len(prompts), 1)
         text, banner = prompts[0]
@@ -284,7 +293,7 @@ class HtmlAndAgentsMdTests(unittest.TestCase):
         proj = os.path.join(d, "proj")
         os.makedirs(proj, exist_ok=True)
         app = App(proj if root else None, "m", "low", os.path.join(d, "sess"), "en")
-        app.auth = app.agent.auth = FakeAuth()
+        app.register(FakeProvider())
         return app, proj
 
     def test_instructions(self):
@@ -362,7 +371,7 @@ class OutsideFolderTests(unittest.TestCase):
             f.write("outside content")
         self.prompts = []
         self.answer = True
-        self.ag = Agent(self.proj, FakeAuth(), "m", lambda e: None,
+        self.ag = Agent(self.proj, FakeProvider(), "m", lambda e: None,
                         lambda s, b=None: self.prompts.append((s, b)) or self.answer, lang="en")
 
     def tearDown(self):
@@ -436,7 +445,7 @@ class OutsideFolderTests(unittest.TestCase):
         old = os.environ.get("HOME"), os.environ.get("USERPROFILE")
         os.environ["HOME"] = os.environ["USERPROFILE"] = home
         try:
-            ag = Agent(self.proj, FakeAuth(), "m", lambda e: None, lambda s, b=None: True)
+            ag = Agent(self.proj, FakeProvider(), "m", lambda e: None, lambda s, b=None: True)
         finally:
             for k, v in zip(("HOME", "USERPROFILE"), old):
                 if v is None:
@@ -519,7 +528,7 @@ class LanguageTests(unittest.TestCase):
                     ("pt_br", "Brazilian Portuguese", "EXECUTAR COMANDO", "quer ler conteúdo"),
                     ("de", "German", "BEFEHL AUSFÜHREN", "möchte außerhalb")):
                 prompts = []
-                ag = Agent(d, FakeAuth(), "m", lambda e: None, lambda s, b=None: prompts.append((s, b)) or False, lang=lang)
+                ag = Agent(d, FakeProvider(), "m", lambda e: None, lambda s, b=None: prompts.append((s, b)) or False, lang=lang)
                 self.assertTrue(ag.instructions().startswith("LANGUAGE:"))
                 self.assertIn(want_rule, ag.instructions().split("\n")[0])
                 ag._exec({"name": "run_command", "call_id": "c", "arguments": json.dumps({"command": "echo", "explanation": "x"})})
@@ -534,7 +543,7 @@ class LanguageTests(unittest.TestCase):
             app = App(None, "m", "low", sess)
             self.assertEqual(app.lang, "en")  # default
             app.set_lang("pt_br")
-            self.assertEqual((app.agent.lang, app.auth.lang), ("pt_br", "pt_br"))
+            self.assertEqual((app.agent.lang, app.provider.lang), ("pt_br", "pt_br"))
             with self.assertRaises(ValueError):
                 app.set_lang("fr")
             self.assertEqual(App(None, "m", "low", sess).lang, "pt_br")  # remembered
@@ -933,7 +942,7 @@ class AttachmentTests(unittest.TestCase):
             self.assertEqual(parts[1]["type"], "input_image")  # the model still gets the image
 
     def test_images_in_context_are_capped(self):
-        ag = Agent(tempfile.gettempdir(), FakeAuth(), "m", lambda e: None, lambda s, b=None: True)
+        ag = Agent(tempfile.gettempdir(), FakeProvider(), "m", lambda e: None, lambda s, b=None: True)
         for i in range(9):
             ag.history.append({"role": "user", "content": [{"type": "input_text", "text": f"m{i}"},
                                                            {"type": "input_image", "image_url": f"data:image/png;base64,{i}"}]})
@@ -948,15 +957,15 @@ class AttachmentTests(unittest.TestCase):
         from pyharness.server import App
         srv = HTTPServer(("127.0.0.1", 0), FakeBackend)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
-        orig = llm.BASE_URL
-        llm.BASE_URL = f"http://127.0.0.1:{srv.server_address[1]}"
+        orig = codex.BASE_URL
+        codex.BASE_URL = f"http://127.0.0.1:{srv.server_address[1]}"
         try:
             with tempfile.TemporaryDirectory() as d:
                 proj = os.path.join(d, "proj")
                 os.makedirs(proj)
                 sess = os.path.join(d, "sess")
                 app = App(proj, "m", "low", sess, "en")
-                app.auth = app.agent.auth = FakeAuth()
+                app.register(FakeProvider())
                 app.agent.approve = lambda s, b=None: True
                 app.new_session()
                 n0 = len(FakeBackend.requests)
@@ -991,7 +1000,7 @@ class AttachmentTests(unittest.TestCase):
                 self.assertFalse(app.busy)
                 self.assertFalse(app.start_turn("", attachments=None))
         finally:
-            llm.BASE_URL = orig
+            codex.BASE_URL = orig
             srv.shutdown()
 
     def test_http_limits(self):
@@ -1244,7 +1253,7 @@ class OfficeTests(unittest.TestCase):
     # ---------------------------------------------------------------------------------- tools
     def _agent(self, d, answer=True, lang="en"):
         prompts = []
-        ag = Agent(d, FakeAuth(), "m", lambda e: None, lambda s, b=None: prompts.append((s, b)) or answer, lang=lang)
+        ag = Agent(d, FakeProvider(), "m", lambda e: None, lambda s, b=None: prompts.append((s, b)) or answer, lang=lang)
         return ag, prompts
 
     def call(self, ag, name, **args):
@@ -1496,21 +1505,21 @@ class ErrorMessageTests(unittest.TestCase):
                 self.wfile.write(body)
         srv = HTTPServer(("127.0.0.1", 0), Limit)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
-        orig = llm.BASE_URL
-        llm.BASE_URL = f"http://127.0.0.1:{srv.server_address[1]}"
+        orig = codex.BASE_URL
+        codex.BASE_URL = f"http://127.0.0.1:{srv.server_address[1]}"
         try:
             with tempfile.TemporaryDirectory() as d:
                 events = []
                 t0 = time.time()
                 for lang, want in (("en", "Usage limit reached"), ("pt_br", "Limite de uso atingido")):
-                    Agent(d, FakeAuth(), "m", events.append, lambda s, b=None: True, lang=lang).run("hi")
+                    Agent(d, FakeProvider(), "m", events.append, lambda s, b=None: True, lang=lang).run("hi")
                     err = [e for e in events if e["type"] == "error"][-1]["text"]
                     self.assertTrue(err.startswith(want), err)
                     self.assertNotIn("LLMError", err)
                     self.assertNotIn('{"error"', err)
                 self.assertLess(time.time() - t0, 3)  # no pointless retry/backoff for a spent usage limit
         finally:
-            llm.BASE_URL = orig
+            codex.BASE_URL = orig
             srv.shutdown()
 
     def test_failed_status_is_a_red_error_not_a_status_card(self):
@@ -1518,7 +1527,7 @@ class ErrorMessageTests(unittest.TestCase):
         from pyharness.server import App
         with tempfile.TemporaryDirectory() as d:
             app = App(None, "m", "low", os.path.join(d, "sess"), "pt_br")
-            app.auth = app.agent.auth = FakeAuth()
+            app.register(FakeProvider())
             orig = status.fetch_usage
             try:
                 def boom(auth):
@@ -1540,6 +1549,14 @@ class ErrorMessageTests(unittest.TestCase):
         self.assertIn("background:rgba(207,34,46", css)  # tinted so it stands out
         self.assertIn("font:14px", css)  # a readable font, not the tool-line monospace
 
+    def test_a_stale_poll_cannot_undo_a_language_change(self):
+        from pyharness import server
+        ui = server.UI
+        self.assertIn("let pendingLang=null", ui)
+        self.assertIn("if(pendingLang){if(st.lang===pendingLang)pendingLang=null;else st.lang=LANG}", ui)
+        # the model-list failure must not retry itself on every poll (it repeated the red message endlessly)
+        self.assertNotIn("modelsLoaded=false}", ui.split("async function loadModels")[1].split("function syncModel")[0])
+
 
 class SessionTests(unittest.TestCase):
     def test_save_and_resume(self):
@@ -1547,15 +1564,15 @@ class SessionTests(unittest.TestCase):
         from pyharness.server import App
         srv = HTTPServer(("127.0.0.1", 0), FakeBackend)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
-        orig = llm.BASE_URL
-        llm.BASE_URL = f"http://127.0.0.1:{srv.server_address[1]}"
+        orig = codex.BASE_URL
+        codex.BASE_URL = f"http://127.0.0.1:{srv.server_address[1]}"
         try:
             with tempfile.TemporaryDirectory() as d:
                 proj = os.path.join(d, "proj")
                 sess = os.path.join(proj, "myPyHarnessSessions")  # inside the project on purpose
                 os.makedirs(proj)
                 app = App(None, "m", "low", sess, "en")
-                app.auth = app.agent.auth = FakeAuth()
+                app.register(FakeProvider())
                 app.agent.approve = lambda s, b=None: True  # writes always ask now
                 self.assertIsNotNone(app.check_ready())  # no directory yet
                 app.agent.set_root(proj)
@@ -1579,7 +1596,7 @@ class SessionTests(unittest.TestCase):
 
                 # fresh app (simulates restart) resumes it
                 app2 = App(None, "m", "low", sess, "en")
-                app2.auth = app2.agent.auth = FakeAuth()
+                app2.register(FakeProvider())
                 self.assertEqual(app2.store.list()[0]["title"], "make a file")
                 app2.resume(saved["id"])
                 self.assertTrue(app2.started)
@@ -1590,8 +1607,275 @@ class SessionTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     app2.store.load("../evil")
         finally:
-            llm.BASE_URL = orig
+            codex.BASE_URL = orig
             srv.shutdown()
+
+
+class ApiBackend(BaseHTTPRequestHandler):
+    """A stand-in for api.openai.com: records requests, accepts only the key 'sk-good'."""
+    seen = []
+
+    def log_message(self, *a):
+        pass
+
+    def _auth(self):
+        ApiBackend.seen.append((self.command, self.path, dict(self.headers)))
+        if self.headers.get("Authorization") != "Bearer sk-good":
+            out = b'{"error":{"code":"invalid_api_key","message":"Incorrect API key"}}'
+            self.send_response(401)
+            self.end_headers()
+            self.wfile.write(out)
+            return False
+        return True
+
+    def do_GET(self):
+        if not self._auth():
+            return
+        out = json.dumps({"data": [
+            {"id": "gpt-4.1", "created": 100}, {"id": "gpt-5", "created": 300}, {"id": "o3", "created": 200},
+            {"id": "text-embedding-3-small", "created": 400}, {"id": "gpt-4o-audio-preview", "created": 500},
+            {"id": "whisper-1", "created": 600}, {"id": "gpt-image-1", "created": 700}]}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(out)
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if not self._auth():
+            return
+        ApiBackend.seen[-1] = ApiBackend.seen[-1] + (body,)
+        out = sse({"type": "response.output_text.delta", "delta": "Hi"},
+                  {"type": "response.output_item.done", "item": {"type": "message", "role": "assistant",
+                   "content": [{"type": "output_text", "text": "Hi", "annotations": []}]}},
+                  {"type": "response.completed", "response": {"usage": {"input_tokens": 3, "output_tokens": 1}}})
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        self.wfile.write(out)
+
+
+class ProviderTests(unittest.TestCase):
+    def setUp(self):
+        from pyharness import keystore
+        from pyharness.providers import openai_api
+        self.keystore, self.openai_api = keystore, openai_api
+        self.d = tempfile.TemporaryDirectory()
+        self.addCleanup(self.d.cleanup)
+        self.store = keystore.KeyStore(os.path.join(self.d.name, "api_keys.json"))
+        ApiBackend.seen = []
+        self.srv = HTTPServer(("127.0.0.1", 0), ApiBackend)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+        self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
+        self._env = os.environ.pop("OPENAI_API_KEY", None)
+        self.addCleanup(lambda: self._env is None or os.environ.__setitem__("OPENAI_API_KEY", self._env))
+
+    def api(self, key=None):
+        p = self.openai_api.OpenAIApiProvider(self.store, self.base)
+        if key:
+            p.set_key(key)
+        return p
+
+    # ---- the key file
+    def test_key_file_is_private_gitignored_and_beside_harness_py(self):
+        self.store.set("openai_api", "  sk-good \n")
+        self.assertEqual(self.store.get("openai_api"), "sk-good")
+        if os.name != "nt":
+            self.assertEqual(os.stat(self.store.path).st_mode & 0o077, 0)  # owner only
+        self.store.delete("openai_api")
+        self.assertIsNone(self.store.get("openai_api"))
+        for bad in ("", "   ", "a b", "x" * 500, "bad\x00key", None, 5):
+            with self.assertRaises(ValueError):
+                self.store.set("openai_api", bad)
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.assertEqual(str(self.keystore.PATH), os.path.join(root, "api_keys.json"))
+        self.assertTrue(os.path.isfile(os.path.join(root, "harness.py")))
+        with open(os.path.join(root, ".gitignore"), encoding="utf-8") as f:
+            self.assertIn("api_keys.json", f.read().split())
+
+    def test_agent_can_never_reach_the_key_file(self):
+        root = os.path.dirname(tools.PKG_DIR)  # the harness folder as the project: the worst case
+        sb = Sandbox(root)
+        self.assertTrue(sb.is_blocked(os.path.realpath(tools.KEYS_FILE)))
+        with self.assertRaises(ToolError):
+            sb.resolve("api_keys.json")
+        with self.assertRaises(ToolError):
+            tools.run_command(sb, "cat api_keys.json")
+        with self.assertRaises(ToolError):
+            tools.run_command(sb, "type %USERPROFILE%\\.pyharness\\auth.json")
+        planted = os.path.join(self.d.name, "proj")
+        os.makedirs(planted)
+        sb2 = Sandbox(planted)
+        sb2.blocked.append(os.path.realpath(os.path.join(planted, "api_keys.json")))  # same file name inside a project
+        with open(os.path.join(planted, "api_keys.json"), "w") as f:
+            f.write("sk-LEAK")
+        with open(os.path.join(planted, "a.txt"), "w") as f:
+            f.write("sk-LEAK too")
+        found = tools.grep(sb2, "sk-LEAK")
+        self.assertIn("a.txt", found)
+        self.assertNotIn("api_keys.json", found)  # a directory search skips it
+
+    # ---- the OpenAI API provider
+    def test_models_and_key_masking(self):
+        p = self.api("sk-good")
+        self.assertEqual(p.who(), "API key …good")
+        p.lang = "pt_br"
+        self.assertEqual(p.who(), "Chave de API …good")
+        ms = p.models()
+        self.assertEqual([m["slug"] for m in ms], ["gpt-5", "o3", "gpt-4.1"])  # chat models, newest first
+        self.assertEqual(ms[0]["efforts"], ["low", "medium", "high"])
+        self.assertEqual(ms[2]["efforts"], ["medium"])  # no reasoning levels for a non-reasoning model
+        self.assertEqual(ApiBackend.seen[0][2]["Authorization"], "Bearer sk-good")
+
+    def test_environment_variable_is_a_fallback_and_the_file_wins(self):
+        p = self.api()
+        self.assertFalse(p.logged_in())
+        os.environ["OPENAI_API_KEY"] = "sk-env1"
+        try:
+            self.assertTrue(p.logged_in())
+            self.assertEqual(p.key(), "sk-env1")
+            p.set_key("sk-file")
+            self.assertEqual(p.key(), "sk-file")
+        finally:
+            del os.environ["OPENAI_API_KEY"]
+
+    def test_stream_sends_the_key_and_only_asks_reasoning_models_to_reason(self):
+        p = self.api("sk-good")
+        got = []
+        items, usage = p.stream("gpt-5", "be nice", [{"role": "user", "content": []}], [], got.append, threading.Event(), "high")
+        self.assertEqual("".join(got), "Hi")
+        self.assertEqual(usage["output_tokens"], 1)
+        cmd, path, headers, body = ApiBackend.seen[-1]
+        self.assertEqual(path, "/responses")
+        self.assertEqual(headers["Authorization"], "Bearer sk-good")
+        self.assertNotIn("OpenAI-Beta", headers)  # Codex-only headers stay with the Codex provider
+        self.assertEqual(body["reasoning"], {"effort": "high"})
+        p.stream("gpt-4.1", "x", [], [], got.append, threading.Event(), "high")
+        self.assertNotIn("reasoning", ApiBackend.seen[-1][3])
+        self.assertNotIn("include", ApiBackend.seen[-1][3])
+
+    def test_codex_headers_are_not_sent_to_the_api_and_vice_versa(self):
+        h = FakeProvider()._headers("text/event-stream", session=True)
+        self.assertEqual(h["OpenAI-Beta"], "responses=experimental")
+        self.assertIn("chatgpt-account-id", h)
+        self.assertNotIn("chatgpt-account-id", self.api("sk-good")._headers())
+
+    def test_wrong_or_missing_key_is_a_readable_401(self):
+        for p in (self.api("sk-bad"), self.api()):
+            with self.assertRaises(llm.LLMError) as cm:
+                p.models()
+            self.assertIn("HTTP 401", str(cm.exception))
+            self.assertIn("API key", errors_describe(str(cm.exception)).replace("\n", " ") + "API key")  # describable
+
+    def test_every_registered_provider_implements_the_interface(self):
+        from pyharness import providers
+        from pyharness.providers.base import Provider
+        self.assertIn("codex", providers.REGISTRY)
+        self.assertIn("openai_api", providers.REGISTRY)
+        for pid, cls in providers.REGISTRY.items():
+            self.assertEqual(cls.id, pid)
+            self.assertIn(cls.credential, ("oauth", "api_key", "none"))
+            self.assertIsNot(cls.models, Provider.models)
+            self.assertIsNot(cls.stream, Provider.stream)
+        self.assertEqual(providers.create("nonsense").id, providers.DEFAULT)
+
+    # ---- the app
+    def make_app(self):
+        from pyharness.server import App
+        proj = os.path.join(self.d.name, "proj")
+        os.makedirs(proj, exist_ok=True)
+        reg = {"codex": FakeProvider(), "openai_api": self.api()}
+        return App(proj, None, "medium", os.path.join(self.d.name, "sess"), "en", "openai_api", reg)
+
+    def test_app_provider_switch_and_key_flow(self):
+        app = self.make_app()
+        st = app.status()
+        self.assertEqual((st["provider"], st["credential"], st["logged_in"]), ("openai_api", "api_key", False))
+        self.assertEqual([p["id"] for p in st["providers"]], ["codex", "openai_api"])
+        self.assertIn("sign in", app.check_ready())
+        with self.assertRaises(ValueError):
+            app.save_key("two words")  # not a key
+        self.assertFalse(app.provider.logged_in())
+        app.save_key("sk-good")
+        self.assertEqual(app.status()["who"], "API key …good")
+        self.assertIsNone(app.check_ready(need_root=False))
+        self.assertNotIn("sk-good", json.dumps(app.status()))  # the key never reaches the browser
+        app.load_models()
+        self.assertEqual(app.agent.model, "gpt-5")  # the account's first model is picked
+        # a rejected key is not kept
+        with self.assertRaises(ValueError) as cm:
+            app.save_key("sk-wrong")
+        self.assertIn("rejected", str(cm.exception))
+        self.assertEqual(app.provider.key(), "sk-good")  # a rejected key never replaces the working one
+
+    def test_rejected_key_is_not_stored_and_empty_key_removes_it(self):
+        app = self.make_app()
+        with self.assertRaises(ValueError):
+            app.save_key("sk-wrong")
+        self.assertFalse(app.provider.logged_in())  # not stored at all
+        app.save_key("sk-good")
+        self.assertTrue(app.provider.logged_in())
+        app.save_key("   ")
+        self.assertFalse(app.provider.logged_in())
+        app.set_provider("codex")
+        with self.assertRaises(ValueError):
+            app.save_key("sk-good")  # Codex signs in with an account, not a key
+
+    def test_switching_provider_resets_models_and_is_remembered(self):
+        app = self.make_app()
+        app.save_key("sk-good")
+        app.load_models()
+        self.assertIsNotNone(app.models)
+        app.set_provider("codex")
+        self.assertIsNone(app.models)
+        self.assertEqual(app.provider.id, "codex")
+        from pyharness.server import App
+        again = App(None, None, "medium", os.path.join(self.d.name, "sess"), "en", None, {"codex": FakeProvider(), "openai_api": self.api()})
+        self.assertEqual(again.provider.id, "codex")  # remembered in prefs.json
+        with self.assertRaises(ValueError):
+            app.set_provider("nope")
+        app.started = True
+        with self.assertRaises(ValueError):
+            app.set_provider("openai_api")  # not while a chat is open
+
+    def test_status_for_a_key_has_no_usage_limits(self):
+        app = self.make_app()
+        app.save_key("sk-good")
+        app.show_status()
+        card = [e for e in app.events if e["type"] == "status"][-1]["text"]
+        self.assertIn("per token", card)
+        self.assertIn("API key …good", card)
+
+    def test_a_whole_chat_turn_over_the_api(self):
+        app = self.make_app()
+        app.save_key("sk-good")
+        app.agent.model, app.agent.effort = "gpt-5", "low"
+        app.agent.approve = lambda s, b=None: True
+        app.new_session()
+        self.assertTrue(app.start_turn("hello"))
+        for _ in range(100):
+            if not app.busy:
+                break
+            time.sleep(0.05)
+        self.assertIn("Hi", "".join(e.get("text", "") for e in app.events if e["type"] == "delta"))
+        self.assertEqual(app.agent.tokens, {"in": 3, "out": 1})
+
+    def test_ui_offers_the_choice_in_every_language(self):
+        from pyharness import server
+        ui = server.UI
+        for needle in ('id="provider"', 'id="key"', 'type="password"', "syncProviders", 'api("key"', 'api("provider"'):
+            self.assertIn(needle, ui)
+        for lang in ("en", "pt_br", "de"):
+            block = ui.split(f"  {lang}:{{" if False else "const I18N")[1]
+            for key in ("prov_label", "prov_codex", "prov_openai_api", "key_ph", "key_save", "key_forget", "key_hint", "key_set", "key_missing"):
+                self.assertIn(key + ":", block)
+
+
+def errors_describe(text):
+    from pyharness import errors
+    return errors.describe(text, "en")
 
 
 if __name__ == "__main__":

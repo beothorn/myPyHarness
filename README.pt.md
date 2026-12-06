@@ -1,6 +1,6 @@
 # myPyHarness (Português)
 
-**Versão 1.3.0** · [Baixe a v1.3.0](https://github.com/beothorn/myPyHarness/releases/download/v1.3.0/myPyHarness.zip) · [Baixe a versão mais recente aqui](https://github.com/beothorn/myPyHarness/releases/latest/download/myPyHarness.zip) (um zip de todo o repositório)
+**Versão 1.4.0** · [Baixe a v1.4.0](https://github.com/beothorn/myPyHarness/releases/download/v1.4.0/myPyHarness.zip) · [Baixe a versão mais recente aqui](https://github.com/beothorn/myPyHarness/releases/latest/download/myPyHarness.zip) (um zip de todo o repositório)
 
 **Um *harness* de agente de IA simples: é só soltar numa pasta e usar.**
 Python puro, só biblioteca padrão: nada para instalar, sem `pip`, sem executáveis.
@@ -13,7 +13,7 @@ Python puro, só biblioteca padrão: nada para instalar, sem `pip`, sem executá
 
 Alguns computadores não deixam instalar programas nem rodar executáveis, mas ainda permitem rodar Python. Nesses ambientes, a maioria das ferramentas de agente (CLIs, aplicativos desktop, Node/Electron) fica fora de questão.
 
-O myPyHarness é o oposto: alguns arquivos Python que você copia para perto do seu projeto e inicia com `python harness.py`. Ele entra com a sua própria **conta ChatGPT** (o mesmo login do Codex CLI), então também não há chave de API para gerenciar.
+O myPyHarness é o oposto: alguns arquivos Python que você copia para perto do seu projeto e inicia com `python harness.py`. Ele entra com a sua própria **conta ChatGPT** (o mesmo login do Codex CLI) ou, se preferir, com uma **chave de API da OpenAI**.
 
 ## Recursos
 
@@ -48,7 +48,7 @@ O myPyHarness é o oposto: alguns arquivos Python que você copia para perto do 
 
    (No Windows, `py harness.py` também funciona.) O navegador abre o app.
 3. Na tela inicial, escolha o idioma (English / Português (BR) / Deutsch) e depois:
-   1. **Login**: entre com a sua conta ChatGPT.
+   1. **Conectar com**: escolha *Conta ChatGPT (Codex)* e clique em **Login**, ou escolha *Chave de API da OpenAI*, cole a chave e clique em **Salvar chave** (veja "Usando uma chave de API").
    2. **Escolher diretório**: escolha a pasta do projeto em que o agente pode trabalhar.
    3. **Iniciar**: fica habilitado quando os dois passos estão prontos.
 4. Converse. No cabeçalho, troque modelo/nível, use **Status** para ver o uso, **Nova conversa** para recomeçar e **Configuração** para voltar à tela inicial.
@@ -65,7 +65,14 @@ As conversas anteriores aparecem em "Sessões anteriores" na tela inicial. Ficam
 | `--effort low\|medium\|high` | Nível de raciocínio inicial |
 | `--lang en\|pt_br\|de` | Idioma (a interface web lembra a última escolha; padrão `en`) |
 | `--port N` / `--no-browser` | Porta da interface / não abrir o navegador |
-| `--login` / `--logout` | Apenas entrar / sair |
+| `--provider codex\|openai_api` | Conta ChatGPT (padrão) ou chave de API da OpenAI (a interface web lembra a última escolha) |
+| `--login` / `--logout` | Apenas entrar (ou salvar a chave de API) / esquecer as credenciais do provedor escolhido |
+
+## Usando uma chave de API
+
+Em vez de uma conta ChatGPT, você pode usar uma chave de API da OpenAI (cobrada por token na sua conta de API). Escolha *Chave de API da OpenAI* na tela inicial, cole a chave e clique em **Salvar chave**: ela é verificada no servidor e depois gravada em `api_keys.json`, ao lado do `harness.py` (só para o seu usuário; fora do git e do zip da release). **Remover chave** apaga a chave. No terminal, `python harness.py --cli --provider openai_api` pede a chave sem exibi-la. A variável de ambiente `OPENAI_API_KEY` é usada quando não há chave salva. O botão **Status** não mostra limites de uso para uma chave, pois não há o que informar.
+
+Os provedores são plug-ins: cada um é uma classe pequena em `pyharness/providers/` (login, lista de modelos, formato da requisição). Para adicionar outro fornecedor ou um servidor de modelo local basta um arquivo novo e uma linha em `providers/__init__.py`.
 
 ## Bibliotecas incluídas (offline)
 
@@ -117,7 +124,7 @@ Os dois escritores usam só a biblioteca padrão do Python. Os arquivos foram co
 - **Widgets.** O HTML escrito pelo modelo roda em um iframe isolado servido pelo *outro* nome de host de loopback (`localhost` em vez de `127.0.0.1`), que é uma origem diferente da do app: ele não alcança a página do app, o token nem a API. A CSP bloqueia toda requisição de rede, exceto carregar as bibliotecas incluídas (e cdnjs/jsDelivr), e o widget não pode abrir janelas nem navegar o app. Os scripts podem usar `eval` (o motor de fórmulas do Jspreadsheet precisa); isso não concede nada novo, pois os widgets já executam scripts arbitrários dentro do sandbox.
 - **Anexos** são validados (tamanho, quantidade, tipo de imagem pelo conteúdo), nomes de arquivo são saneados, arquivos Office são lidos com proteção contra zip bomb e entidades XML, e as cópias só são gravadas dentro da pasta do projeto.
 - **Interface local.** Escuta apenas em `127.0.0.1`, exige um token aleatório por execução e valida o cabeçalho `Host`.
-- **Credenciais.** Os tokens de login ficam em `~/.pyharness/auth.json`.
+- **Credenciais.** Os tokens de login ficam em `~/.pyharness/auth.json` e as chaves de API em `api_keys.json`, ao lado do `harness.py`. O agente nunca consegue ler nenhum dos dois (as ferramentas de arquivo recusam, as buscas em pastas pulam e comandos de shell que citam esses nomes são recusados); o arquivo de chaves é criado só para o seu usuário e está no `.gitignore`.
 - **O que *não* tem sandbox:** comandos de shell. Eles rodam com as suas permissões e podem mexer em qualquer lugar do computador. A única proteção é a sua aprovação: leia o comando em si, não só a explicação. O harness também procura nos comandos caminhos fora da pasta de trabalho e deixa o diálogo vermelho quando encontra, mas isso é feito no melhor esforço (ele não enxerga caminhos que o shell monta na hora): um comando em cor normal não é prova de segurança. Cuidado também com *prompt injection* vindo de páginas da web lidas pelo agente.
 
 ## Bom saber

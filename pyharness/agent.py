@@ -74,12 +74,12 @@ def _clean(item):
 
 
 class Agent:
-    def __init__(self, root, auth, model, emit, approve, effort="medium", protect=(), html=True, lang="en"):
+    def __init__(self, root, provider, model, emit, approve, effort="medium", protect=(), html=True, lang="en"):
         self.html = html  # False for the terminal UI: plain-text answers
         self.lang = lang
         self.protect = list(protect)  # e.g. the sessions folder: readable, never writable by the agent
         self.sb = Sandbox(root, self.protect) if root else None
-        self.auth, self.model, self.emit, self.approve = auth, model, emit, approve
+        self.provider, self.model, self.emit, self.approve = provider, model, emit, approve
         self.effort = effort
         self.history = []
         self.tokens = {"in": 0, "out": 0}
@@ -119,8 +119,8 @@ class Agent:
             if not self.model:
                 raise ValueError(t(self.lang, "agent.no_model"))
             for _ in range(MAX_STEPS):
-                items, _usage = llm.stream(
-                    self.auth, self.model, instructions, self.history, tools.specs(),
+                items, _usage = self.provider.stream(
+                    self.model, instructions, self.history, tools.specs(),
                     lambda d: self.emit({"type": "delta", "text": d}), self.cancel, self.effort,
                     on_activity=lambda stage: self.emit({"type": "activity", "stage": stage}))
                 self.emit({"type": "message_end"})

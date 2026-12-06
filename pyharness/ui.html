@@ -13,7 +13,7 @@ button.p{background:var(--acc);border-color:var(--acc);color:#fff}button:disable
 #setup h1{margin:0 0 4px}.sub{color:var(--mut);margin:0 0 24px}
 #langs{display:flex;gap:8px;align-items:center;margin:0 0 20px;color:var(--mut);font-size:14px}
 .step{display:flex;gap:12px;align-items:center;border:1px solid var(--bd);border-radius:8px;padding:12px;margin:10px 0;background:var(--card)}
-.step button{min-width:170px}.step .info{flex:1;min-width:0;word-break:break-all;color:var(--mut);font-size:14px}.step .info.ok{color:var(--ok)}
+.step button{min-width:170px}.step select,.step input{font:inherit;padding:5px 8px;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:6px}.step input{flex:1;min-width:0}#key-save,#key-forget{min-width:0}#key-hint{display:block;margin:-4px 2px 10px}.step .info{flex:1;min-width:0;word-break:break-all;color:var(--mut);font-size:14px}.step .info.ok{color:var(--ok)}
 #go-start{width:100%;margin-top:8px;padding:10px}#msg{margin:10px 0;min-height:20px;font-size:13px;color:var(--acc);white-space:pre-wrap;word-break:break-all}#msg.err{color:var(--bad)}
 h2{font-size:15px;margin:28px 0 8px}.sess{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--bd);padding:8px 0}
 .sess .t1{flex:1;min-width:0}.sess .t1 b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sess small{color:var(--mut);word-break:break-all}
@@ -64,7 +64,12 @@ dialog::backdrop{background:#0008}#cur{font:13px ui-monospace,Consolas,monospace
  <h1>myPyHarness</h1><p class="sub" data-i18n="sub"></p>
  <div id="langs"><span data-i18n="lang_label"></span>
   <button data-lang="en">English</button><button data-lang="pt_br">Português (BR)</button><button data-lang="de">Deutsch</button></div>
- <div class="step"><button id="login" data-i18n="login"></button><span class="info" id="login-info"></span></div>
+ <div class="step"><label for="provider" data-i18n="prov_label"></label><select id="provider"></select></div>
+ <div class="step"><button id="login" data-i18n="login"></button>
+  <input id="key" type="password" autocomplete="off" spellcheck="false" data-i18n-ph="key_ph" hidden>
+  <button id="key-save" data-i18n="key_save" hidden></button><button id="key-forget" data-i18n="key_forget" hidden></button>
+  <span class="info" id="login-info"></span></div>
+ <small class="sub" id="key-hint" data-i18n="key_hint" hidden></small>
  <div class="step"><button id="dir" data-i18n="dir_btn"></button><span class="info" id="dir-info"></span></div>
  <div id="msg"></div>
  <button class="p" id="go-start" data-i18n="start" disabled></button>
@@ -98,7 +103,7 @@ dialog::backdrop{background:#0008}#cur{font:13px ui-monospace,Consolas,monospace
 /* ---------- language ---------- */
 const I18N={
  en:{busy_tip:"Wait for the current reply to finish, or select Stop before switching chats or opening Configuration.",
-  low:"Low",medium:"Medium",high:"High",xhigh:"Extra high",activity:"Activity",idle:"No activity yet.",processing:"Model is processing the request…",retry:"Retrying the model request…",request:"Waiting for the model…",writing:"Receiving the reply…",waiting:"Waiting for approval",finished:"Turn finished.",
+  low:"Low",medium:"Medium",high:"High",xhigh:"Extra high",prov_label:"Connect with",prov_codex:"ChatGPT account (Codex)",prov_openai_api:"OpenAI API key",key_ph:"Paste your API key (sk-…)",key_save:"Save key",key_forget:"Remove key",key_hint:"The key is kept in api_keys.json next to harness.py (excluded from git, unreadable by the agent) and is only sent to OpenAI. API use is billed per token.",key_set:"✔ {who}",key_missing:"No API key saved",minimal:"Minimal",none:"None",activity:"Activity",idle:"No activity yet.",processing:"Model is processing the request…",retry:"Retrying the model request…",request:"Waiting for the model…",writing:"Receiving the reply…",waiting:"Waiting for approval",finished:"Turn finished.",
   sub:"Codex agent that works inside a folder you choose. Sign in and pick the directory to start.",lang_label:"Language",
   login:"Login",dir_btn:"Choose directory",start:"Start",prev:"Previous sessions",none_saved:"No saved sessions yet.",saved_in:"Saved in: {f}",
   cont:"Continue",login_first_tip:"Sign in first",folder_gone:" (folder no longer exists)",opening_login:"Opening the browser to sign in…",
@@ -112,7 +117,7 @@ const I18N={
   dlg_title:"Choose the project directory",dlg_hint:"The agent works inside it. Anything outside needs your explicit approval each time.",
   path_ph:"Type or paste a path",go:"Go",cancel:"Cancel",pick:"Use this folder",drives:"(drives)"},
  pt_br:{busy_tip:"Aguarde a resposta terminar ou clique em Parar antes de mudar de conversa ou abrir a configuração.",
-  low:"Baixo",medium:"Médio",high:"Alto",xhigh:"Muito alto",activity:"Atividade",idle:"Nenhuma atividade ainda.",processing:"O modelo está processando a solicitação…",retry:"Tentando novamente a solicitação ao modelo…",request:"Aguardando o modelo…",writing:"Recebendo a resposta…",waiting:"Aguardando aprovação",finished:"Turno concluído.",
+  low:"Baixo",medium:"Médio",high:"Alto",xhigh:"Muito alto",prov_label:"Conectar com",prov_codex:"Conta ChatGPT (Codex)",prov_openai_api:"Chave de API da OpenAI",key_ph:"Cole sua chave de API (sk-…)",key_save:"Salvar chave",key_forget:"Remover chave",key_hint:"A chave fica em api_keys.json, ao lado do harness.py (fora do git e ilegível para o agente) e só é enviada à OpenAI. O uso da API é cobrado por token.",key_set:"✔ {who}",key_missing:"Nenhuma chave de API salva",minimal:"Mínimo",none:"Nenhum",activity:"Atividade",idle:"Nenhuma atividade ainda.",processing:"O modelo está processando a solicitação…",retry:"Tentando novamente a solicitação ao modelo…",request:"Aguardando o modelo…",writing:"Recebendo a resposta…",waiting:"Aguardando aprovação",finished:"Turno concluído.",
   sub:"Agente Codex que trabalha dentro de uma pasta que você escolhe. Faça login e escolha o diretório para começar.",lang_label:"Idioma",
   login:"Login",dir_btn:"Escolher diretório",start:"Iniciar",prev:"Sessões anteriores",none_saved:"Nenhuma sessão salva ainda.",saved_in:"Salvas em: {f}",
   cont:"Continuar",login_first_tip:"Faça login primeiro",folder_gone:" (pasta não existe mais)",opening_login:"Abrindo o navegador para login…",
@@ -126,7 +131,7 @@ const I18N={
   dlg_title:"Escolher o diretório do projeto",dlg_hint:"O agente trabalha dentro dele. Qualquer coisa fora dele precisa da sua aprovação explícita, a cada vez.",
   path_ph:"Digite ou cole um caminho",go:"Ir",cancel:"Cancelar",pick:"Usar esta pasta",drives:"(unidades)"},
  de:{busy_tip:"Warte auf das Ende der Antwort oder klicke auf Stopp, bevor du den Chat wechselst oder die Einstellungen öffnest.",
-  low:"Niedrig",medium:"Mittel",high:"Hoch",xhigh:"Sehr hoch",activity:"Aktivität",idle:"Noch keine Aktivität.",processing:"Das Modell verarbeitet die Anfrage…",retry:"Modellanfrage wird wiederholt…",request:"Warte auf das Modell…",writing:"Antwort wird empfangen…",waiting:"Warte auf Freigabe",finished:"Durchgang beendet.",
+  low:"Niedrig",medium:"Mittel",high:"Hoch",xhigh:"Sehr hoch",prov_label:"Verbinden mit",prov_codex:"ChatGPT-Konto (Codex)",prov_openai_api:"OpenAI-API-Schlüssel",key_ph:"API-Schlüssel einfügen (sk-…)",key_save:"Schlüssel speichern",key_forget:"Schlüssel entfernen",key_hint:"Der Schlüssel liegt in api_keys.json neben harness.py (nicht in git, für den Agenten unlesbar) und wird nur an OpenAI gesendet. Die API-Nutzung wird pro Token abgerechnet.",key_set:"✔ {who}",key_missing:"Kein API-Schlüssel gespeichert",minimal:"Minimal",none:"Keiner",activity:"Aktivität",idle:"Noch keine Aktivität.",processing:"Das Modell verarbeitet die Anfrage…",retry:"Modellanfrage wird wiederholt…",request:"Warte auf das Modell…",writing:"Antwort wird empfangen…",waiting:"Warte auf Freigabe",finished:"Durchgang beendet.",
   sub:"Dieser Codex-Agent arbeitet im gewählten Ordner. Melde dich an und wähle den Projektordner.",lang_label:"Sprache",
   login:"Anmelden",dir_btn:"Ordner wählen",start:"Starten",prev:"Frühere Sitzungen",none_saved:"Keine gespeicherten Sitzungen.",saved_in:"Gespeichert in: {f}",
   cont:"Fortsetzen",login_first_tip:"Bitte zuerst anmelden",folder_gone:" (Ordner existiert nicht mehr)",opening_login:"Browser zur Anmeldung wird geöffnet…",
@@ -241,6 +246,7 @@ async function loadSessions(){
   btn.onclick=async()=>{const x=await api("resume",{id:s.id});if(x.error)say(x.error,true)};
   d.append(t,btn);box.appendChild(d)}}
 function render(){
+ if(pendingLang){if(st.lang===pendingLang)pendingLang=null;else st.lang=LANG}  // a poll answered before the change must not undo it
  if(st.lang&&st.lang!==LANG){LANG=st.lang;applyLang();if(!st.started)loadSessions()}
  const chat=!!st.started;
  $("setup").hidden=chat;$("chat").hidden=!chat;
@@ -257,17 +263,28 @@ function render(){
   }
   $("thinking").textContent=tt(st.busy?(document.querySelector(".ap button")?"waiting":"thinking"):"activity");
  }else{
-  const li=$("login-info");li.textContent=st.logged_in?(st.who?tt("connected_as",{who:st.who}):tt("connected")):tt("not_connected");li.className="info"+(st.logged_in?" ok":"");
+  syncProviders();if(!models.length)modelsLoaded=false;  // a failed model list is retried on the next Start
+  const keyed=st.credential==="api_key";
+  $("login").hidden=keyed;for(const id of["key","key-save","key-forget","key-hint"])$(id).hidden=!keyed;
+  $("key-forget").disabled=!st.logged_in;
+  const li=$("login-info");
+  li.textContent=keyed?(st.logged_in?tt("key_set",{who:st.who}):tt("key_missing")):st.logged_in?(st.who?tt("connected_as",{who:st.who}):tt("connected")):tt("not_connected");
+  li.className="info"+(st.logged_in?" ok":"");
   const di=$("dir-info");di.textContent=st.root?"✔ "+st.root:tt("no_dir");di.className="info"+(st.root?" ok":"");
   $("go-start").disabled=!(st.logged_in&&st.root);
  }}
+let provKey="";
+function syncProviders(){  // the provider list comes from the server: a new back end shows up without UI changes
+ const sel=$("provider"),ids=(st.providers||[]).map(p=>p.id),key=LANG+"|"+ids.join(",");
+ if(key!==provKey){provKey=key;sel.innerHTML="";for(const id of ids){const o=document.createElement("option");o.value=id;o.textContent=I18N[LANG]["prov_"+id]||I18N.en["prov_"+id]||id;sel.appendChild(o)}}
+ if(st.provider&&sel.value!==st.provider&&document.activeElement!==sel)sel.value=st.provider}
 let lastLogin=null,modelsLoaded=false,models=[],shown="";
 async function loadModels(){
  const r=await api("models");models=r.models||[];
  const sel=$("model");sel.innerHTML="";
  for(const m of models){const o=document.createElement("option");o.value=m.slug;o.textContent=m.name===m.slug?m.slug:m.name+" ("+m.slug+")";sel.appendChild(o)}
  if(!models.length){const o=document.createElement("option");o.textContent=tt("no_models");sel.appendChild(o);
-  add("t err",tt("no_models_err",{err:r.error?": "+r.error:""}));modelsLoaded=false}
+  add("t err",tt("no_models_err",{err:r.error?": "+r.error:""}))}  // no automatic retry: it would repeat this message every poll
  shown="";syncModel()}
 function syncModel(){
  const m=models.find(x=>x.slug===st.model);if(!m)return;
@@ -288,11 +305,18 @@ $("f").onsubmit=async ev=>{ev.preventDefault();const t=$("in").value.trim();if(!
   else if(r.error)add("t err",r.error)}catch(e){add("t err",tt("send_failed"))}};
 $("in").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("f").requestSubmit()}};
 $("stop").onclick=()=>api("stop",{});
+$("provider").onchange=async e=>{const r=await api("provider",{id:e.target.value});if(r.error){say(r.error,true);syncProviders()}else{modelsLoaded=false;say("")}};
+$("key-save").onclick=async()=>{const v=$("key").value.trim();if(!v)return;
+ modelsLoaded=false;const r=await api("key",{key:v});$("key").value="";if(r.error)say(r.error,true);else say(r.warning||"")};
+$("key").onkeydown=e=>{if(e.key==="Enter")$("key-save").click()};
+$("key-forget").onclick=()=>{modelsLoaded=false;api("key",{key:""})};
 $("login").onclick=()=>{say(tt("opening_login"));api("login",{})};
+let pendingLang=null;
 async function changeLanguage(lang){
+ pendingLang=lang;
  try{const r=await api("lang",{lang});if(r.error)throw Error(r.error);
-  st.lang=lang;render()
- }catch(e){$("language").value=LANG;alert(e.message)}
+  LANG=lang;applyLang();if(!st.started)loadSessions();render()  // pendingLang stays set until a poll confirms the new language
+ }catch(e){pendingLang=null;$("language").value=LANG;alert(e.message)}
 }
 document.querySelectorAll("#langs button").forEach(b=>b.onclick=()=>changeLanguage(b.dataset.lang));
 $("language").onchange=e=>changeLanguage(e.target.value);

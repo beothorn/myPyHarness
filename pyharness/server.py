@@ -10,9 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import attachments as attachments_module, errors, i18n, llm, status
+from . import attachments as attachments_module, errors, i18n, keystore, llm, providers, status
 from .agent import Agent, agents_md
-from .auth import Auth
 from .sessions import SessionStore
 
 UI = (Path(__file__).parent / "ui.html").read_text("utf-8")
@@ -110,11 +109,17 @@ def browse(path):
 
 
 class App:
-    def __init__(self, root, model, effort, sessions_dir, lang=None):
-        self.auth = Auth()
+    def __init__(self, root, model, effort, sessions_dir, lang=None, provider=None, registry=None):
         self.store = SessionStore(sessions_dir)
-        self.lang = i18n.norm(lang or self._prefs().get("lang"))
-        self.auth.lang = self.lang
+        prefs = self._prefs()
+        self.lang = i18n.norm(lang or prefs.get("lang"))
+        # every available provider, created once; `registry` ({id: Provider}) lets callers supply their own
+        self.providers = registry if registry is not None else {pid: cls() for pid, cls in providers.REGISTRY.items()}
+        for p in self.providers.values():
+            p.lang = self.lang
+        pid = provider or prefs.get("provider")
+        if pid not in self.providers:
+            pid = providers.DEFAULT if providers.DEFAULT in self.providers else next(iter(self.providers))
         self.events, self.lock = [], threading.RLock()
         self.approvals = {}
         self.busy = False
@@ -125,7 +130,7 @@ class App:
         self.models, self.models_error = None, None
         self.widgets = collections.OrderedDict()
         self.offer_agents = False
-        self.agent = Agent(None, self.auth, model, self.emit, self.approve, effort,
+        self.agent = Agent(None, self.providers[pid], model, self.emit, self.approve, effort,
                            protect=[self.store.path], lang=self.lang)
         if root:
             self.agent.set_root(root)
@@ -133,10 +138,61 @@ class App:
     def tr(self, key, **kw):
         return i18n.t(self.lang, key, **kw)
 
+    @property
+    def provider(self):
+        return self.agent.provider
+
+    def register(self, provider):
+        """Add (or replace) a provider; if it has the current one's id it becomes the current one."""
+        provider.lang = self.lang
+        was_current = self.provider is self.providers.get(provider.id) or self.provider.id == provider.id
+        self.providers[provider.id] = provider
+        if was_current:
+            self.agent.provider = provider
+            self.models = None
+
+    def set_provider(self, pid):
+        if pid not in self.providers:
+            raise ValueError(self.tr("srv.unknown_provider"))
+        if self.busy or self.started:
+            raise ValueError(self.tr("srv.go_config"))
+        with self.lock:
+            self.agent.provider = self.providers[pid]
+            self.models, self.models_error = None, None  # each provider offers its own models
+        prefs = self._prefs()
+        prefs["provider"] = pid
+        self._save_prefs(prefs)
+
+    def save_key(self, key):
+        """Store an API key for the current provider and check it. Returns a warning to show, or None."""
+        p = self.provider
+        if p.credential != providers.API_KEY:
+            raise ValueError(self.tr("srv.no_key_needed"))
+        if not (key or "").strip():
+            p.forget()
+            self.models = None
+            return None
+        try:
+            key = keystore.clean(key)
+        except ValueError:
+            raise ValueError(self.tr("srv.key_invalid"))
+        warning = None
+        try:
+            p.verify_key(key)  # a wrong key fails here, not in the middle of the first chat; the stored key stays as it was
+        except llm.LLMError as e:
+            if "HTTP 401" in str(e):
+                raise ValueError(self.tr("srv.key_rejected"))
+            warning = self.tr("srv.key_unchecked", err=errors.describe(str(e), self.lang).splitlines()[0])
+        p.set_key(key)
+        self.models = None
+        return warning
+
     def set_lang(self, lang):
         if lang not in i18n.LANGS:
             raise ValueError("unknown language")
-        self.lang = self.auth.lang = self.agent.lang = lang
+        self.lang = self.agent.lang = lang
+        for p in self.providers.values():
+            p.lang = lang
         prefs = self._prefs()
         prefs["lang"] = lang
         self._save_prefs(prefs)
@@ -205,7 +261,10 @@ class App:
 
     def status(self):
         a = self.agent
-        return {"logged_in": self.auth.logged_in(), "who": self.auth.who(), "model": a.model,
+        p = self.provider
+        return {"logged_in": p.logged_in(), "who": p.who(), "model": a.model,
+                "provider": p.id, "credential": p.credential,
+                "providers": [{"id": q.id, "credential": q.credential} for q in self.providers.values()],
                 "root": a.sb.root if a.sb else None, "effort": a.effort, "offer_agents": self.offer_agents, "busy": self.busy,
                 "lang": self.lang,
                 "started": self.started, "title": (self.session or {}).get("title", "")}
@@ -216,7 +275,7 @@ class App:
             if self.models is not None and not force:
                 return
             try:
-                self.models, self.models_error = llm.fetch_models(self.auth), None
+                self.models, self.models_error = self.provider.models(), None
             except Exception as e:
                 self.models, self.models_error = [], f"{type(e).__name__}: {e}"
                 return
@@ -239,14 +298,14 @@ class App:
     def show_status(self):
         payload = err = None
         try:
-            payload = status.fetch_usage(self.auth)
+            payload = self.provider.usage()
         except Exception as e:
             # a failed usage query is a red error with the parsed details, not a normal status card
             self.emit({"type": "error", "text": errors.describe(str(e), self.lang) if isinstance(e, llm.LLMError) else f"{type(e).__name__}: {e}"})
             return
         a = self.agent
         self.emit({"type": "status", "text": status.format_status(
-            payload, err, self.auth.who(), a.model, a.effort, a.tokens, self.lang)})
+            payload, err, self.provider.who(), a.model, a.effort, a.tokens, self.lang)})
 
     # ---- AGENTS.md offer -------------------------------------------------------
     def _prefs_file(self):
@@ -295,7 +354,7 @@ class App:
     def check_ready(self, need_root=True):
         if self.busy:
             return self.tr("srv.busy")
-        if not self.auth.logged_in():
+        if not self.provider.logged_in():
             return self.tr("srv.login_first")
         if need_root and not self.agent.sb:
             return self.tr("srv.pick_dir")
@@ -359,9 +418,12 @@ class App:
         return True
 
     def start_login(self):
+        if self.provider.credential != providers.OAUTH:
+            return
+
         def go():
             try:
-                self.auth.login(log=lambda m: self.emit({"type": "info", "text": m}))
+                self.provider.login(log=lambda m: self.emit({"type": "info", "text": m}))
                 self.emit({"type": "info", "text": self.tr("srv.login_ok")})
             except Exception as e:
                 self.emit({"type": "error", "text": self.tr("srv.login_fail", err=e)})
@@ -461,7 +523,7 @@ def make_handler(app, port):
                     evs = app.events[since:]
                 self._send(200, {"events": evs, "next": since + len(evs), "status": app.status()})
             elif u.path == "/api/models":
-                if not app.auth.logged_in():
+                if not app.provider.logged_in():
                     return self._send(200, {"models": [], "error": app.tr("srv.login_first")})
                 app.load_models(force=q.get("refresh") == ["1"])
                 self._send(200, {"models": app.models, "error": app.models_error})
@@ -510,6 +572,20 @@ def make_handler(app, port):
                 except ValueError as e:
                     return self._send(400, {"error": str(e)})
                 return self._send(200, {"ok": True})
+            if p == "/api/provider":
+                try:
+                    app.set_provider(body.get("id"))
+                except ValueError as e:
+                    return self._send(409, {"error": str(e)})
+                return self._send(200, {"ok": True})
+            if p == "/api/key":
+                if app.busy or app.started:
+                    return self._send(409, {"error": app.tr("srv.go_config")})
+                try:
+                    warning = app.save_key(body.get("key"))
+                except ValueError as e:
+                    return self._send(400, {"error": str(e)})
+                return self._send(200, {"ok": True, "warning": warning})
             if p == "/api/model":
                 try:
                     app.set_model(body.get("model"), body.get("effort"))
@@ -562,8 +638,8 @@ def make_handler(app, port):
     return H
 
 
-def serve(root, model, effort, sessions_dir, port=8765, open_browser=True, lang=None):
-    app = App(root, model, effort, sessions_dir, lang)
+def serve(root, model, effort, sessions_dir, port=8765, open_browser=True, lang=None, provider=None):
+    app = App(root, model, effort, sessions_dir, lang, provider)
     try:
         httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app, port))
     except OSError:

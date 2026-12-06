@@ -1,6 +1,6 @@
 # myPyHarness
 
-**Version 1.3.0** · [Download v1.3.0](https://github.com/beothorn/myPyHarness/releases/download/v1.3.0/myPyHarness.zip) · [Download the latest version here](https://github.com/beothorn/myPyHarness/releases/latest/download/myPyHarness.zip) (a zip of the whole repository)
+**Version 1.4.0** · [Download v1.4.0](https://github.com/beothorn/myPyHarness/releases/download/v1.4.0/myPyHarness.zip) · [Download the latest version here](https://github.com/beothorn/myPyHarness/releases/latest/download/myPyHarness.zip) (a zip of the whole repository)
 
 **A simple AI agent harness you can just drop into a folder and use.**
 Pure Python standard library: nothing to install, no `pip`, no executables.
@@ -13,7 +13,7 @@ Pure Python standard library: nothing to install, no `pip`, no executables.
 
 Some computers don't let you install software or run executables, yet they still let you run Python. Most agent tools (CLIs, desktop apps, Node/Electron stacks) are off the table there.
 
-myPyHarness is the opposite: a handful of Python files you copy next to your project and start with `python harness.py`. It signs in with your own **ChatGPT account** (the same login the Codex CLI uses), so there is no API key to manage either.
+myPyHarness is the opposite: a handful of Python files you copy next to your project and start with `python harness.py`. It signs in with your own **ChatGPT account** (the same login the Codex CLI uses), or, if you prefer, with an **OpenAI API key**.
 
 ## Features
 
@@ -48,7 +48,7 @@ myPyHarness is the opposite: a handful of Python files you copy next to your pro
 
    (On Windows, `py harness.py` also works.) Your browser opens the app.
 3. On the start page, pick the language (English / Português (BR) / Deutsch), then:
-   1. **Login**: sign in with your ChatGPT account.
+   1. **Connect with**: choose *ChatGPT account (Codex)* and press **Login**, or choose *OpenAI API key*, paste the key and press **Save key** (see "Using an API key").
    2. **Choose directory**: pick the project folder the agent may work in.
    3. **Start**: enabled once both are done.
 4. Chat. Use the header to change model/level, **Status** for usage, **New chat** for a fresh chat, **Configuration** to go back to the start page.
@@ -65,7 +65,14 @@ Previous conversations appear under "Previous sessions" on the start page. They 
 | `--effort low\|medium\|high` | Initial reasoning level |
 | `--lang en\|pt_br\|de` | Language (the web UI remembers the last choice; default `en`) |
 | `--port N` / `--no-browser` | Web UI port / don't open the browser |
-| `--login` / `--logout` | Only sign in / sign out |
+| `--provider codex\|openai_api` | ChatGPT account (default) or OpenAI API key (the web UI remembers the last choice) |
+| `--login` / `--logout` | Only sign in (or save the API key) / forget the credentials of the chosen provider |
+
+## Using an API key
+
+Instead of a ChatGPT account you can use an OpenAI API key (billed per token on your API account). Pick *OpenAI API key* on the start page, paste the key and press **Save key**: it is checked against the server first, then written to `api_keys.json` next to `harness.py` (owner-only; excluded from git and from the release zip). **Remove key** deletes it. In the terminal, `python harness.py --cli --provider openai_api` asks for the key without echoing it. The `OPENAI_API_KEY` environment variable is used when no key is saved. The **Status** button shows no usage limits for a key, since there are none to report.
+
+Back ends are plug-ins: each one is a small class in `pyharness/providers/` (sign-in, model list, request format). Adding another vendor or a local model server means adding one file and one line in `providers/__init__.py`.
 
 ## Bundled libraries (offline)
 
@@ -117,7 +124,7 @@ Both writers use only the Python standard library. The files were checked agains
 - **Widgets.** Model-written HTML runs in a sandboxed iframe served from the *other* loopback hostname (`localhost` vs `127.0.0.1`), which is a different origin from the app: it cannot reach the app page, its token or its API. Its CSP blocks every network request except loading the bundled libraries (and cdnjs/jsDelivr), and it may not open windows or navigate the app. Scripts can use `eval` (Jspreadsheet's formula engine needs it); that grants nothing new, since widgets already run arbitrary scripts inside the sandbox.
 - **Attachments** are validated (size, count, image type by content), file names are sanitised, Office files are read with zip-bomb and XML-entity protection, and copies are written only inside the project folder.
 - **Local UI.** It listens on `127.0.0.1` only, requires a random per-run token and checks the `Host` header.
-- **Credentials.** Login tokens are stored in `~/.pyharness/auth.json`.
+- **Credentials.** Login tokens are stored in `~/.pyharness/auth.json` and API keys in `api_keys.json` next to `harness.py`. The agent can never read either (file tools refuse them, directory searches skip them, and shell commands that name them are refused); the key file is created owner-only and is listed in `.gitignore`.
 - **What is *not* sandboxed:** shell commands. They run with your permissions and can touch anything on the machine. Their only protection is your approval, so read the command itself, not just the explanation. The harness also scans commands for paths outside the working folder and turns the dialog red when it finds one, but that is best-effort (it cannot see paths a shell builds at run time): a normal-coloured command is not proof of safety. Also beware of prompt injection from web pages the agent reads.
 
 ## Things to know

@@ -1,2 +1,2 @@
 """myPyHarness: a tiny, dependency-free agent harness for Codex (ChatGPT login)."""
-__version__ = "1.3.0"
+__version__ = "1.4.0"
