@@ -7,6 +7,8 @@ Python puro, só biblioteca padrão: nada para instalar, sem `pip`, sem executá
 
 🇬🇧 English: [README.md](README.md)
 
+![Interface do myPyHarness com uma planilha, um gráfico de superfície 3D com controle deslizante e equações renderizadas com KaTeX](Screenshot.png)
+
 ## Motivação
 
 Alguns computadores não deixam instalar programas nem rodar executáveis, mas ainda permitem rodar Python. Nesses ambientes, a maioria das ferramentas de agente (CLIs, aplicativos desktop, Node/Electron) fica fora de questão.

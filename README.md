@@ -7,6 +7,8 @@ Pure Python standard library: nothing to install, no `pip`, no executables.
 
 🇧🇷 Português: [README.pt.md](README.pt.md)
 
+![myPyHarness showing a spreadsheet, a 3D surface plot with a parameter slider, and equations rendered with KaTeX](Screenshot.png)
+
 ## Why
 
 Some computers don't let you install software or run executables, yet they still let you run Python. Most agent tools (CLIs, desktop apps, Node/Electron stacks) are off the table there.
