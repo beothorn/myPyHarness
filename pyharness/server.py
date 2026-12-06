@@ -1,4 +1,5 @@
 """Local web UI (stdlib http.server). Bound to 127.0.0.1, protected by a random token."""
+import collections
 import json
 import os
 import secrets
@@ -7,21 +8,79 @@ import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
-from . import i18n, llm, status
+from . import attachments as attachments_module, i18n, llm, status
 from .agent import Agent, agents_md
 from .auth import Auth
 from .sessions import SessionStore
 
 UI = (Path(__file__).parent / "ui.html").read_text("utf-8")
+MAX_SEND_BODY = attachments_module.MAX_TOTAL * 4 // 3 + 1_000_000  # base64 of the allowed attachments + the rest of the JSON
 KEEP = {"user", "tool_call", "tool_result", "error", "info", "status"}  # events kept in the saved transcript
 
 
-# The page CSP is inherited by the sandboxed srcdoc widget frames, so it must allow the same CDNs.
-PAGE_CSP = ("default-src 'self' 'unsafe-inline'; "
-            "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; "
-            "img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:")
+def page_csp(port):
+    """CSP of the app page. Widgets live in iframes on the *other* loopback hostname (a different origin), hence frame-src."""
+    return ("default-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; "
+            f"frame-src http://127.0.0.1:{port} http://localhost:{port}")
+
+
+# Model-written HTML (widgets) is served from a different origin than the app (localhost vs 127.0.0.1), so even though
+# the frame keeps allow-same-origin (needed to load the bundled /vendor libraries) the browser never lets it touch the
+# app page, its token or its API. The CSP below also blocks every network request except the local /vendor/ path.
+# 'unsafe-eval' is needed by bundled libraries (Jspreadsheet's formula engine compiles expressions); widgets can already run
+# arbitrary inline scripts, so it grants nothing new: the containment is the separate origin plus connect-src 'none'.
+WIDGET_HEAD = """<!doctype html><html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark"><style>
+:root{--bg:#fff;--fg:#1f2328;--mut:#656d76;--bd:#d0d7de;--card:#f6f8fa;--acc:#0969da;--ok:#1a7f37;--bad:#cf222e}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--mut:#8d96a0;--bd:#30363d;--card:#161b22;--acc:#4493f8;--ok:#3fb950;--bad:#f85149;
+--border_color:#30363d;--border_color_highlighted:#4493f8;--content_background:#161b22;--content_background_highlighted:#1f2a37;--content_color:#e6edf3;--content_color_highlighted:#fff;--cursor:#243447;--header_background:#21262d;--header_background_highlighted:#30363d;--header_color:#e6edf3;--header_color_highlighted:#fff;--menu_background:#21262d;--menu_background_highlighted:#30363d;--menu_color:#e6edf3;--menu_color_highlighted:#fff;--selection:rgba(68,147,248,.18)}}
+/* (the --border_color ... --selection variables above theme Jspreadsheet, see jspreadsheet.themes.css) */
+html,body{margin:0}body{display:flow-root;font:15px/1.5 system-ui,Segoe UI,sans-serif;color:var(--fg);background:transparent;overflow-wrap:anywhere}
+pre{background:var(--card);border:1px solid var(--bd);border-radius:6px;padding:8px;overflow:auto}code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+table{border-collapse:collapse}td,th{border:1px solid var(--bd);padding:4px 8px}a{color:var(--acc)}
+button{background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
+</style><script>
+(function(){var last=0;function send(){var h=document.body?Math.ceil(document.body.getBoundingClientRect().height)+2:0;
+if(h&&h!==last){last=h;parent.postMessage({pyharness:"h",h:h},"*")}}
+addEventListener("DOMContentLoaded",function(){new ResizeObserver(send).observe(document.body);send()});addEventListener("load",send);
+window.harness={ask:function(t){parent.postMessage({pyharness:"ask",text:String(t)},"*")}}})();
+</script></head><body>"""
+WIDGET_TAIL = "</body></html>"
+MAX_WIDGETS = 300
+
+
+def widget_csp(host, port):
+    v = f"http://{host}/vendor/"
+    return ("sandbox allow-scripts allow-same-origin; default-src 'none'; "
+            f"script-src 'unsafe-inline' 'unsafe-eval' {v} https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; "
+            f"style-src 'unsafe-inline' {v}; img-src data: blob:; font-src data: {v}; media-src data: blob:; "
+            f"connect-src 'none'; frame-ancestors http://127.0.0.1:{port} http://localhost:{port}")
+
+
+# Bundled offline libraries (d3, three.js, Jspreadsheet CE ...). Served to widgets under /vendor/.
+VENDOR_DIR = os.path.realpath(str(Path(__file__).parent / "vendor"))
+VENDOR_TYPES = {".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2"}
+
+
+def vendor_file(rel):
+    """(bytes, mime, etag) for a bundled library file, or None. Only .js/.css/.woff2 and LICENSE files, never outside vendor/."""
+    rel = unquote(rel)
+    if not rel or "\0" in rel or "\\" in rel or rel.startswith("/") or ".." in rel.split("/"):
+        return None
+    full = os.path.realpath(os.path.join(VENDOR_DIR, rel))
+    if os.path.commonpath([full, VENDOR_DIR]) != VENDOR_DIR or not os.path.isfile(full):
+        return None
+    name = os.path.basename(full)
+    mime = VENDOR_TYPES.get(os.path.splitext(name)[1].lower())
+    if mime is None and name.upper().startswith("LICENSE"):
+        mime = "text/plain"
+    if mime is None:
+        return None
+    with open(full, "rb") as f:
+        data = f.read()
+    st = os.stat(full)
+    return data, mime, f'"{st.st_size:x}-{st.st_mtime_ns:x}"'
 
 
 def browse(path):
@@ -59,6 +118,7 @@ class App:
         self.transcript, self._abuf = [], ""
         self.token = secrets.token_urlsafe(24)
         self.models, self.models_error = None, None
+        self.widgets = collections.OrderedDict()
         self.offer_agents = False
         self.agent = Agent(None, self.auth, model, self.emit, self.approve, effort,
                            protect=[self.store.path], lang=self.lang)
@@ -217,6 +277,14 @@ class App:
         self.offer_agents = False
         return self.start_turn(self.tr("agents.interview"), display=self.tr("srv.create_agents"))
 
+    def add_widget(self, html):
+        wid = secrets.token_urlsafe(16)  # unguessable: the id is the capability to fetch the widget
+        with self.lock:
+            self.widgets[wid] = html
+            while len(self.widgets) > MAX_WIDGETS:
+                self.widgets.popitem(last=False)
+        return wid
+
     def check_ready(self, need_root=True):
         if self.busy:
             return self.tr("srv.busy")
@@ -251,19 +319,32 @@ class App:
             self.agent.reset()
             self._push({"type": "reset"})
 
-    def start_turn(self, text, display=None):
-        if self.busy or not self.started:
+    def start_turn(self, text, display=None, attachments=None):
+        """Start one agent turn. `attachments` are the browser's JSON items; ValueError (localised) if they are invalid."""
+        if self.busy or not self.started or not (text or attachments):
             return False
+        items = attachments_module.decode_request(attachments, self.lang) if attachments else None
         self.busy = True
         self.offer_agents = False  # any message means "let it go" for this session
+        parts, meta = [], []
+        try:
+            if items:
+                parts, meta = attachments_module.prepare(items, self.lang, self.agent.sb)
+        except Exception:
+            self.busy = False
+            raise
+        text = text or self.tr("srv.att_default_text")
         shown = display or text
         if not self.session.get("title"):
             self.session["title"] = shown[:60]
-        self.emit({"type": "user", "text": shown})
+        ev = {"type": "user", "text": shown}
+        if meta:
+            ev["attachments"] = meta
+        self.emit(ev)
 
         def go():
             try:
-                self.agent.run(text)
+                self.agent.run(text, parts) if parts else self.agent.run(text)
             finally:
                 self.busy = False
 
@@ -296,7 +377,7 @@ def make_handler(app, port):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Frame-Options", "DENY")
-            self.send_header("Content-Security-Policy", PAGE_CSP)
+            self.send_header("Content-Security-Policy", page_csp(port))
             self.end_headers()
             self.wfile.write(body)
 
@@ -316,6 +397,49 @@ def make_handler(app, port):
             if u.path == "/":
                 if self._guard(q.get("t", [""])[0]):
                     self._send(200, UI.replace("__TOKEN__", app.token).replace("__LANG__", app.lang), "text/html")
+                return
+            if u.path.startswith("/vendor/"):
+                # Public, static library code for the sandboxed widgets (opaque origin => CORS header needed for modules/fonts).
+                if self.headers.get("Host") not in allowed_hosts:
+                    return self._send(403, {"error": "bad host"})
+                found = vendor_file(u.path[len("/vendor/"):])
+                if not found:
+                    return self._send(404, {"error": "not found"})
+                data, mime, etag = found
+                # Always revalidate (cheap 304 when unchanged) so an upgraded library is never served stale from the cache.
+                if self.headers.get("If-None-Match") == etag:
+                    self.send_response(304)
+                    self.send_header("ETag", etag)
+                    self.send_header("Cache-Control", "no-cache")
+                    self.send_header("Access-Control-Allow-Origin", "*")
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", mime + ("; charset=utf-8" if mime.startswith("text/") else ""))
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("ETag", etag)
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            if u.path.startswith("/widget/"):
+                host = self.headers.get("Host")
+                if host not in allowed_hosts:
+                    return self._send(403, {"error": "bad host"})
+                html = app.widgets.get(u.path[len("/widget/"):])
+                if html is None:
+                    return self._send(404, {"error": "not found"})
+                body = (WIDGET_HEAD + html + WIDGET_TAIL).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Content-Security-Policy", widget_csp(host, port))
+                self.end_headers()
+                self.wfile.write(body)
                 return
             if u.path not in ("/api/events", "/api/browse", "/api/sessions", "/api/models"):
                 return self._send(404, {"error": "not found"})
@@ -343,15 +467,20 @@ def make_handler(app, port):
         def do_POST(self):
             if not self._guard(self.headers.get("X-Token")):
                 return
-            n = min(int(self.headers.get("Content-Length") or 0), 1_000_000)
+            p = urlparse(self.path).path
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > (MAX_SEND_BODY if p == "/api/send" else 1_000_000):
+                return self._send(413, {"error": app.tr("srv.att_request_big")})
             try:
                 body = json.loads(self.rfile.read(n) or b"{}")
             except ValueError:
                 return self._send(400, {"error": "bad json"})
-            p = urlparse(self.path).path
             if p == "/api/send":
                 text = str(body.get("text", "")).strip()
-                ok = bool(text) and app.start_turn(text)
+                try:
+                    ok = app.start_turn(text, attachments=body.get("attachments"))
+                except ValueError as e:
+                    return self._send(400, {"error": str(e)})
                 return self._send(200 if ok else 409, {"ok": ok})
             if p == "/api/approve":
                 slot = app.approvals.get(body.get("id"))
@@ -377,6 +506,11 @@ def make_handler(app, port):
                 except ValueError as e:
                     return self._send(400, {"error": str(e)})
                 return self._send(200, {"ok": True})
+            if p == "/api/widget":
+                html = body.get("html")
+                if not isinstance(html, str):
+                    return self._send(400, {"error": "html required"})
+                return self._send(200, {"id": app.add_widget(html)})
             if p == "/api/agents":
                 if not app.started or not app.agent.sb:
                     return self._send(409, {"error": app.tr("srv.no_session")})

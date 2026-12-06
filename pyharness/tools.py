@@ -14,6 +14,7 @@ import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 
+from . import office
 from .i18n import t as tr
 
 MAX_OUT = 30000
@@ -146,19 +147,90 @@ def list_dir(sb, path="."):
     return "\n".join(out) or "(empty)"
 
 
+MAX_DOC_BYTES = 50 * 1024 * 1024
+DOC_PROBLEMS = {  # model-facing explanations when a document cannot be turned into text
+    "att.legacy_office": ("old binary Office format (.doc/.xls/.ppt) cannot be read directly. Convert it to .docx/.xlsx/.pptx "
+                          "(or .odt/.ods/.odp), for example with LibreOffice if it is installed: "
+                          "soffice --headless --convert-to xlsx --outdir <folder> <file> (run_command asks the user first)."),
+    "att.unreadable_doc": "could not read this document (damaged, password-protected or an unsupported variant)",
+    "att.pdf_poor": ("no readable text in this PDF (scanned pages, or embedded fonts the simple built-in reader cannot decode, which is "
+                     "common for PDFs exported from Word, LibreOffice or browsers). Ask the user for the original .docx/.odt or for the pages as images."),
+}
+
+
+def _document_text(p):
+    """Extracted text if `p` is an Office/LibreOffice/RTF/PDF document, else None. Raises ToolError with the reason if unreadable."""
+    with open(p, "rb") as f:
+        head = f.read(16)
+    ext = os.path.splitext(p)[1].lower()
+    if not (ext in office.DOCUMENT_EXT or head[:2] == b"PK" or head[:5] in (b"%PDF-", b"{\\rtf") or head[:8] == office._OLE2):
+        return None
+    size = os.path.getsize(p)
+    if size > MAX_DOC_BYTES:
+        raise ToolError(f"document too large ({size // 1048576} MB, max {MAX_DOC_BYTES // 1048576} MB)")
+    with open(p, "rb") as f:
+        text, problem = office.extract(os.path.basename(p), f.read())
+    if text is not None:
+        return text
+    if problem == "att.binary":
+        return None  # e.g. an arbitrary zip: let the generic binary check answer
+    raise ToolError(DOC_PROBLEMS.get(problem, "unreadable document"))
+
+
 def read_file(sb, path, offset=1, limit=400):
     p = sb.resolve(path)
     if not os.path.isfile(p):
         raise ToolError("not a file")
-    if _is_binary(p):
+    doc = _document_text(p)  # Word/Excel/PowerPoint, LibreOffice, RTF, PDF
+    if doc is None and _is_binary(p):
         raise ToolError("binary file")
-    with open(p, "r", encoding="utf-8", errors="replace") as f:
-        lines = f.read().splitlines()
+    if doc is not None:
+        lines = doc.splitlines()
+    else:
+        with open(p, "r", encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
     offset, limit = max(1, int(offset)), max(1, int(limit))
     chunk = lines[offset - 1: offset - 1 + limit]
     body = "\n".join(f"{i}\t{l}" for i, l in enumerate(chunk, offset))
     tail = f"\n[showing lines {offset}-{offset + len(chunk) - 1} of {len(lines)}]" if chunk else "[no lines in range]"
-    return _cap(body + tail)
+    head = f"[text extracted from {os.path.basename(p)}; formatting, images and charts are not included]\n" if doc is not None else ""
+    return _cap(head + body + tail)
+
+
+def _out_path(sb, path, allowed, what):
+    p = sb.resolve(path, write=True)
+    ext = os.path.splitext(p)[1].lower()
+    if ext not in allowed:
+        raise ToolError(f"path must end with {' or '.join(allowed)} ({what})")
+    if os.path.isdir(p):
+        raise ToolError("path is a directory")
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    return p, ext
+
+
+def write_spreadsheet(sb, path, sheets, header=True):
+    p, ext = _out_path(sb, path, (".xlsx", ".ods"), "Excel .xlsx or LibreOffice Calc .ods")
+    try:
+        norm = office.normalize_sheets(sheets)
+        data = (office.xlsx_bytes if ext == ".xlsx" else office.ods_bytes)(norm, bool(header))
+    except ValueError as e:
+        raise ToolError(str(e))
+    with open(p, "wb") as f:
+        f.write(data)
+    n, rows = office.sheet_stats(norm)
+    return f"wrote {sb.rel(p)}: {n} sheet(s), {rows} row(s), {len(data)} bytes"
+
+
+def write_document(sb, path, blocks):
+    p, ext = _out_path(sb, path, (".docx", ".odt"), "Word .docx or LibreOffice Writer .odt")
+    try:
+        norm = office.normalize_blocks(blocks)
+        data = (office.docx_bytes if ext == ".docx" else office.odt_bytes)(norm)
+    except ValueError as e:
+        raise ToolError(str(e))
+    with open(p, "wb") as f:
+        f.write(data)
+    return f"wrote {sb.rel(p)}: {len(norm)} block(s), {len(data)} bytes"
 
 
 def write_file(sb, path, content):
@@ -329,7 +401,16 @@ def run_command(sb, command, explanation="", cwd=".", timeout=60):
     return f"{head}\n{text}" if text.strip() else head
 
 
-def _command_prompt(a, lang):
+def _overwrite_note(a, sb):
+    """"\n\n⚠ ... will be replaced" when the target already exists (so the user sees what they are about to overwrite)."""
+    try:
+        real = sb.real(a.get("path")) if sb is not None else None
+        return real is not None and os.path.isfile(real)
+    except Exception:
+        return False
+
+
+def _command_prompt(a, lang, sb=None):
     return (tr(lang, "cmd.title") + "\n\n"
             f"{tr(lang, 'cmd.what')}\n{a.get('explanation') or tr(lang, 'cmd.no_expl')}\n\n"
             f"{tr(lang, 'cmd.command')}\n{a.get('command', '')}\n\n"
@@ -337,21 +418,51 @@ def _command_prompt(a, lang):
             + tr(lang, "cmd.warn"))
 
 
-def _write_prompt(a, lang):
+def _write_prompt(a, lang, sb=None):
     c = str(a.get("content", ""))
-    return tr(lang, "p.write", path=a.get("path"), n=len(c)) + "\n\n" + c[:1500]
+    warn = ("\n" + tr(lang, "p.overwrites")) if _overwrite_note(a, sb) else ""
+    return tr(lang, "p.write", path=a.get("path"), n=len(c)) + warn + "\n\n" + c[:1500]
 
 
-def _edit_prompt(a, lang):
+def _sheet_prompt(a, lang, sb=None):
+    sheets = a.get("sheets") if isinstance(a.get("sheets"), list) else []
+    rows = sum(len(s.get("rows", [])) for s in sheets if isinstance(s, dict) and isinstance(s.get("rows"), list))
+    warn = ("\n" + tr(lang, "p.overwrites")) if _overwrite_note(a, sb) else ""
+    preview = []
+    for s in sheets[:3]:
+        if isinstance(s, dict) and isinstance(s.get("rows"), list):
+            preview.append(f"[{s.get('name') or '?'}]")
+            for r in s["rows"][:5]:
+                preview.append(" | ".join("" if c is None else str(c)[:24] for c in (r if isinstance(r, (list, tuple)) else [r])[:8])[:140])
+    return (tr(lang, "p.write_sheet", path=a.get("path"), sheets=len(sheets), rows=rows) + warn
+            + "\n\n" + tr(lang, "p.preview") + "\n" + "\n".join(preview))
+
+
+def _doc_prompt(a, lang, sb=None):
+    blocks = a.get("blocks") if isinstance(a.get("blocks"), list) else []
+    warn = ("\n" + tr(lang, "p.overwrites")) if _overwrite_note(a, sb) else ""
+    outline = []
+    for b in blocks[:25]:
+        if isinstance(b, dict):
+            t = b.get("type", "paragraph")
+            what = b.get("text") or (f"{len(b['items'])} items" if isinstance(b.get("items"), list) else
+                                     f"{len(b['rows'])} rows" if isinstance(b.get("rows"), list) else "")
+            outline.append(f"- {t}: {str(what)[:80]}")
+        else:
+            outline.append(f"- paragraph: {str(b)[:80]}")
+    return tr(lang, "p.write_doc", path=a.get("path"), blocks=len(blocks)) + warn + "\n\n" + tr(lang, "p.preview") + "\n" + "\n".join(outline)
+
+
+def _edit_prompt(a, lang, sb=None):
     return tr(lang, "p.edit", path=a.get("path"), old=str(a.get("old", ""))[:800], new=str(a.get("new", ""))[:800])
 
 
-def _fetch_prompt(a, lang):
+def _fetch_prompt(a, lang, sb=None):
     return tr(lang, "p.fetch", url=a.get("url"))
 
 
 READ_TOOLS = ("list_dir", "read_file", "grep", "dir_sizes")
-WRITE_TOOLS = ("write_file", "edit_file")
+WRITE_TOOLS = ("write_file", "edit_file", "write_spreadsheet", "write_document")
 
 
 def outside_access(sb, name, args):
@@ -478,12 +589,24 @@ I = {"type": "integer"}
 
 TOOLS = {t["name"]: t for t in [
     _t("list_dir", "List files in a directory of the project.", {"path": S}, [], list_dir),
-    _t("read_file", "Read a text file with line numbers.", {"path": S, "offset": I, "limit": I}, ["path"], read_file),
+    _t("read_file", "Read a text file with line numbers. Also reads Word/Excel/PowerPoint (.docx .xlsx .pptx), LibreOffice (.odt .ods .odp), RTF and PDF files as extracted text (spreadsheets as tab-separated rows per sheet, headings as '#').",
+       {"path": S, "offset": I, "limit": I}, ["path"], read_file),
     _t("write_file", "Create or overwrite a file in the project.", {"path": S, "content": S}, ["path", "content"],
        write_file, _write_prompt),
     _t("edit_file", "Replace exact text in a file. 'old' must match once unless replace_all.",
        {"path": S, "old": S, "new": S, "replace_all": {"type": "boolean"}}, ["path", "old", "new"], edit_file,
        _edit_prompt),
+    _t("write_spreadsheet", "Create an Excel (.xlsx) or LibreOffice Calc (.ods) spreadsheet, chosen by the file extension. Use it to hand tables, data and results to the user. A cell is a number, string, boolean or null; a string starting with '=' is a formula in Excel syntax (e.g. =SUM(B2:B10), =AVERAGE(Sheet2!A1:A5)) that is calculated when the file is opened. The first row is formatted as a header and frozen unless header is false. The user approves the write first; an existing file is replaced.",
+       {"path": S, "sheets": {"type": "array", "description": "one object per sheet",
+                              "items": {"type": "object", "properties": {"name": S, "rows": {"type": "array", "items": {"type": "array", "items": {"type": ["string", "number", "boolean", "null"]}}}}, "required": ["rows"]}},
+        "header": {"type": "boolean"}},
+       ["path", "sheets"], write_spreadsheet, _sheet_prompt),
+    _t("write_document", "Create a Word (.docx) or LibreOffice Writer (.odt) document, chosen by the file extension, e.g. a report with headings, text, lists and tables. blocks is an ordered list; each block has a type: title {text}, heading {text, level 1-3}, paragraph {text}, bullets {items}, numbered {items}, table {rows (list of rows), header (default true)}, code {text} or page_break. Plain text only (no inline formatting). The user approves the write first; an existing file is replaced.",
+       {"path": S, "blocks": {"type": "array", "items": {"type": "object", "properties": {
+           "type": {"type": "string", "enum": ["title", "heading", "paragraph", "bullets", "numbered", "table", "code", "page_break"]},
+           "text": S, "level": I, "items": {"type": "array", "items": S}, "rows": {"type": "array", "items": {"type": "array", "items": {}}}, "header": {"type": "boolean"}},
+           "required": ["type"]}}},
+       ["path", "blocks"], write_document, _doc_prompt),
     _t("dir_sizes", "Disk usage of each sub-folder/file in a folder, largest first (like du). depth=1 lists immediate children; use depth 2-3 to see nested folders.",
        {"path": S, "depth": I, "top": I}, [], dir_sizes),
     _t("run_command", "Run a shell command on the user's computer. The user is shown the command and your explanation and must approve it first; if they refuse you get an error saying so, otherwise you get the exit code and output. Non-interactive commands only (no stdin).",

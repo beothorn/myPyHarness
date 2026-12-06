@@ -33,6 +33,14 @@ iframe.w{display:block;width:100%;border:0;margin:10px 0;height:40px;background:
 .tog{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mut);cursor:pointer;user-select:none}.tog input{margin:0;cursor:pointer}
 /* clean view: hide what was executed (tool lines, results, answered dialogs); pending dialogs always stay visible */
 #log.clean .t.tool,#log.clean .ap.done{display:none}
+#chips{display:flex;gap:8px;flex-wrap:wrap;padding:8px 16px 0;width:100%}
+.chip{display:flex;gap:8px;align-items:center;border:1px solid var(--bd);border-radius:8px;padding:4px 8px;background:var(--card);font-size:13px;max-width:100%}
+.chip img{width:32px;height:32px;object-fit:cover;border-radius:4px}.chip .nm{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip small{color:var(--mut)}.chip label{display:flex;gap:4px;align-items:center;color:var(--mut);cursor:pointer}.chip label input{margin:0}
+.chip button{padding:0 6px;border:0;background:transparent;font-size:18px;line-height:1}
+.att{font-size:12px;color:var(--mut);margin-top:4px;word-break:break-all}
+#attach{padding:6px 10px;font-size:16px}
+#drophint{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(9,105,218,.14);border:3px dashed var(--acc);font-size:20px;pointer-events:none;z-index:5}
 /* permission dialogs: normal = blue; outside the working folder = red with a warning on top */
 .ap{border:1px solid var(--acc);border-radius:8px;padding:10px;margin:10px 0;background:var(--card)}
 .ap.danger{border:2px solid var(--bad);background:linear-gradient(rgba(207,34,46,.12),rgba(207,34,46,.12)),var(--card)}
@@ -69,9 +77,12 @@ dialog::backdrop{background:#0008}#cur{font:13px ui-monospace,Consolas,monospace
  <div id="log"></div>
  <div id="thinking" hidden data-i18n="thinking"></div>
  <div id="offer" hidden><span data-i18n="offer_text"></span><button class="p" id="ag-yes" data-i18n="offer_yes"></button><button id="ag-no" data-i18n="offer_no"></button></div>
- <form id="f"><textarea id="in" data-i18n-ph="placeholder"></textarea>
+ <div id="chips" hidden></div>
+ <form id="f"><button type="button" id="attach" data-i18n-title="attach_tip">📎</button><textarea id="in" data-i18n-ph="placeholder"></textarea>
  <button class="p" id="send" data-i18n="send"></button><button type="button" id="stop" data-i18n="stop" disabled></button></form>
 </div>
+<input type="file" id="files" multiple hidden>
+<div id="drophint" hidden data-i18n="drop_hint"></div>
 
 <dialog id="dlg"><b data-i18n="dlg_title"></b>
 <p style="margin:4px 0;color:var(--mut);font-size:13px" data-i18n="dlg_hint"></p>
@@ -88,7 +99,7 @@ const I18N={
   connected:"✔ Connected",connected_as:"✔ Connected as {who}",not_connected:"Not connected",no_dir:"No directory chosen",
   model_tip:"Model",level_tip:"Reasoning level",status_btn:"Status",status_tip:"Show account usage and limits in the chat",show_cmds:"Show commands",show_cmds_tip:"Show what the agent executed (commands, file reads and writes, results). Turn off for a clean view with only the messages.",
   newchat:"New chat",config:"Configuration",newchat_title:"New chat",untitled:"(untitled)",
-  placeholder:"Ask the agent… (Enter sends, Shift+Enter for a new line)",send:"Send",stop:"Stop",thinking:"Thinking...",
+  placeholder:"Ask the agent… (Enter sends, Shift+Enter for a new line)",attach_tip:"Attach images or documents (you can also drop files here or paste images)",att_save:"Save a copy in the project folder",att_remove:"Remove",att_too_many:"At most {n} attachments per message.",att_too_big:"{name} is too large (max {mb} MB).",att_total:"The attachments are too large together (max {mb} MB).",att_saved_as:"saved as {p}",att_not_saved:"not saved in the folder",drop_hint:"Drop files to attach them",send_failed:"Could not send the message. Is it too large?",send:"Send",stop:"Stop",thinking:"Thinking...",
   offer_text:"This directory has no AGENTS.md. Want me to create one? I will ask a few questions about the project and write the file.",
   offer_yes:"Create AGENTS.md",offer_no:"No, thanks",allow:"Allow",deny:"Deny",approved:"✔ approved",denied:"✘ denied",
   no_models:"(no models)",no_models_err:"Could not get the model list{err}. Try again via Configuration → Start.",
@@ -100,7 +111,7 @@ const I18N={
   connected:"✔ Conectado",connected_as:"✔ Conectado como {who}",not_connected:"Não conectado",no_dir:"Nenhum diretório escolhido",
   model_tip:"Modelo",level_tip:"Nível de raciocínio",status_btn:"Status",status_tip:"Mostrar uso e limites da conta no chat",show_cmds:"Mostrar comandos",show_cmds_tip:"Mostra o que o agente executou (comandos, leituras e gravações de arquivos, resultados). Desligue para uma visão limpa só com as mensagens.",
   newchat:"Nova conversa",config:"Configuração",newchat_title:"Nova conversa",untitled:"(sem título)",
-  placeholder:"Pergunte ao agente… (Enter envia, Shift+Enter quebra linha)",send:"Enviar",stop:"Parar",thinking:"Pensando...",
+  placeholder:"Pergunte ao agente… (Enter envia, Shift+Enter quebra linha)",attach_tip:"Anexar imagens ou documentos (você também pode soltar arquivos aqui ou colar imagens)",att_save:"Salvar uma cópia na pasta do projeto",att_remove:"Remover",att_too_many:"No máximo {n} anexos por mensagem.",att_too_big:"{name} é grande demais (máximo {mb} MB).",att_total:"Os anexos juntos são grandes demais (máximo {mb} MB).",att_saved_as:"salvo como {p}",att_not_saved:"não salvo na pasta",drop_hint:"Solte os arquivos para anexá-los",send_failed:"Não foi possível enviar a mensagem. Ela é grande demais?",send:"Enviar",stop:"Parar",thinking:"Pensando...",
   offer_text:"Este diretório não tem um AGENTS.md. Quer que eu crie um? Eu faço algumas perguntas sobre o projeto e escrevo o arquivo.",
   offer_yes:"Criar AGENTS.md",offer_no:"Não, obrigado",allow:"Permitir",deny:"Negar",approved:"✔ aprovado",denied:"✘ negado",
   no_models:"(sem modelos)",no_models_err:"Não foi possível obter a lista de modelos{err}. Tente novamente em Configuração → Iniciar.",
@@ -115,32 +126,23 @@ function applyLang(){
  document.querySelectorAll("[data-i18n-ph]").forEach(e=>e.placeholder=tt(e.dataset.i18nPh));
  document.querySelectorAll("[data-i18n-title]").forEach(e=>e.title=tt(e.dataset.i18nTitle));
  document.querySelectorAll("#langs button").forEach(b=>b.className=b.dataset.lang===LANG?"p":"");
+ if(typeof renderChips==="function")renderChips();  // chips carry translated text too
 }
 
 const TOKEN="__TOKEN__",$=id=>document.getElementById(id),log=$("log");
 let next=0,cur=null,st={},view=null;
 const api=(p,b)=>fetch("/api/"+p,{method:b?"POST":"GET",headers:{"X-Token":TOKEN,"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
 function add(cls,text){const d=document.createElement("div");d.className=cls;d.textContent=text;log.appendChild(d);scroll();return d}
-/* Model answers are HTML. Each renders in a sandboxed iframe (opaque origin: no access to this page, the token or the network). */
-const WCSP="default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'";
-const WHEAD='<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+WCSP+'"><meta name="color-scheme" content="light dark"><style>'+
-':root{--bg:#fff;--fg:#1f2328;--mut:#656d76;--bd:#d0d7de;--card:#f6f8fa;--acc:#0969da;--ok:#1a7f37;--bad:#cf222e}'+
-'@media(prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--mut:#8d96a0;--bd:#30363d;--card:#161b22;--acc:#4493f8;--ok:#3fb950;--bad:#f85149}}'+
-'html,body{margin:0}body{display:flow-root;font:15px/1.5 system-ui,Segoe UI,sans-serif;color:var(--fg);background:transparent;overflow-wrap:anywhere}'+
-'pre{background:var(--card);border:1px solid var(--bd);border-radius:6px;padding:8px;overflow:auto}code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}'+
-'table{border-collapse:collapse}td,th{border:1px solid var(--bd);padding:4px 8px}a{color:var(--acc)}'+
-'button{background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}'+
-'</style><script>(function(){var last=0;function send(){var h=document.body?Math.ceil(document.body.getBoundingClientRect().height)+2:0;'+
-'if(h&&h!==last){last=h;parent.postMessage({pyharness:"h",h:h},"*")}}'+
-'addEventListener("DOMContentLoaded",function(){new ResizeObserver(send).observe(document.body);send()});addEventListener("load",send);'+
-'window.harness={ask:function(t){parent.postMessage({pyharness:"ask",text:String(t)},"*")}}})();<\/script></head><body>';
+/* Model answers are HTML. Each one renders in an iframe served from the OTHER loopback hostname (localhost vs 127.0.0.1):
+   a different origin from this page, so it cannot reach this page, its token or the API, and its CSP blocks the network. */
+const WIDGET_ORIGIN=location.protocol+"//"+(location.hostname==="127.0.0.1"?"localhost":"127.0.0.1")+(location.port?":"+location.port:"");
 function renderAnswer(text){
  let t=text.trim();const fence=t.match(/^```(?:html)?\s*\n([\s\S]*?)\n```$/);if(fence)t=fence[1];
  if(!/<[a-zA-Z][^>]*>/.test(t)){const d=document.createElement("div");d.className="m";d.textContent=text;return d}
- const f=document.createElement("iframe");f.className="w";f.setAttribute("sandbox","allow-scripts");
- f.srcdoc=WHEAD+t+"</body></html>";
+ const f=document.createElement("iframe");f.className="w";f.setAttribute("sandbox","allow-scripts allow-same-origin");
+ api("widget",{html:t}).then(r=>{if(r.id)f.src=WIDGET_ORIGIN+"/widget/"+r.id});
  return f}
-addEventListener("message",e=>{const d=e.data;if(!d||!d.pyharness)return;
+addEventListener("message",e=>{const d=e.data;if(!d||!d.pyharness||e.origin!==WIDGET_ORIGIN)return;
  const f=[...document.querySelectorAll("iframe.w")].find(x=>x.contentWindow===e.source);if(!f)return;
  if(d.pyharness==="h"){const near=log.scrollHeight-log.scrollTop-log.clientHeight<120;
   f.style.height=Math.min(Math.max(+d.h||20,20),1600)+"px";if(near)scroll()}
@@ -149,7 +151,10 @@ function scroll(){log.scrollTop=log.scrollHeight}
 function say(text,err){$("msg").textContent=text;$("msg").className=err?"err":""}
 function handle(e){
  switch(e.type){
-  case"user":cur=null;add("m u",e.text);break;
+  case"user":{cur=null;const d=add("m u",e.text);
+   for(const a of e.attachments||[]){const l=document.createElement("div");l.className="att";
+    l.textContent=(a.kind==="image"?"🖼 ":"📎 ")+a.name+" · "+fmtSize(a.size)+" · "+(a.saved?tt("att_saved_as",{p:a.saved}):tt("att_not_saved"))+(a.notes&&a.notes.length?" · ⚠ "+a.notes.join("; "):"");d.appendChild(l)}
+   break}
   case"status":cur=null;add("m st",e.text);break;
   case"assistant":cur=null;log.appendChild(renderAnswer(e.text));scroll();break;
   case"delta":if(!cur)cur=add("m","");cur.textContent+=e.text;scroll();break;
@@ -220,8 +225,11 @@ async function poll(){
   render();
  }catch(e){}
  setTimeout(poll,350)}
-$("f").onsubmit=async ev=>{ev.preventDefault();const t=$("in").value.trim();if(!t)return;
- const r=await api("send",{text:t});if(r.ok)$("in").value=""};
+$("f").onsubmit=async ev=>{ev.preventDefault();const t=$("in").value.trim();if(!t&&!pending.length)return;
+ const body={text:t};if(pending.length)body.attachments=pending.map(p=>({name:p.name,data:p.data,save:p.save}));
+ try{const r=await api("send",body);
+  if(r.ok){$("in").value="";pending.forEach(p=>p.thumb&&URL.revokeObjectURL(p.thumb));pending=[];renderChips()}
+  else if(r.error)add("t err",r.error)}catch(e){add("t err",tt("send_failed"))}};
 $("in").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("f").requestSubmit()}};
 $("stop").onclick=()=>api("stop",{});
 $("login").onclick=()=>{say(tt("opening_login"));api("login",{})};
@@ -239,6 +247,52 @@ applyCmds();
 $("go-start").onclick=async()=>{const r=await api("start",{});if(r.error)say(r.error,true)};
 $("newchat").onclick=async()=>{const r=await api("start",{});if(r.error)alert(r.error)};
 $("home").onclick=async()=>{const r=await api("home",{});if(r.error)alert(r.error)};
+/* ---------- attachments ---------- */
+const LIM={files:8,file:10*1024*1024,total:25*1024*1024,side:2000};  // same limits as the server; big images are shrunk first
+let pending=[];  // {name,mime,size,data(base64),save,thumb}
+function fmtSize(n){return n<1024?n+" B":n<1048576?(n/1024).toFixed(0)+" KB":(n/1048576).toFixed(1)+" MB"}
+function savePref(){try{return localStorage.getItem("attsave")==="1"}catch(e){return false}}
+function toB64(buf){let s="";const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
+async function prepFile(f){
+ let blob=f,name=f.name||"file",mime=f.type||"";
+ if(/^image\/(png|jpeg|gif|webp)$/.test(mime)){
+  try{const bmp=await createImageBitmap(f),m=Math.max(bmp.width,bmp.height);
+   if(m>LIM.side){const k=LIM.side/m,c=document.createElement("canvas");c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(bmp,0,0,c.width,c.height);
+    blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.88));name=name.replace(/\.[^.]*$/,"")+".jpg";mime="image/jpeg"}
+   if(bmp.close)bmp.close()}catch(e){}
+ }
+ return{name,mime,size:blob.size,data:toB64(await blob.arrayBuffer()),thumb:/^image\//.test(mime)?URL.createObjectURL(blob):null}}
+async function addFiles(list){
+ for(const f of [...list]){
+  if(pending.length>=LIM.files){alert(tt("att_too_many",{n:LIM.files}));break}
+  if(f.size>(/^image\//.test(f.type)?60*1048576:LIM.file)){alert(tt("att_too_big",{name:f.name,mb:LIM.file/1048576}));continue}
+  const p=await prepFile(f);
+  if(p.size>LIM.file){alert(tt("att_too_big",{name:p.name,mb:LIM.file/1048576}));continue}
+  if(pending.reduce((a,x)=>a+x.size,0)+p.size>LIM.total){alert(tt("att_total",{mb:LIM.total/1048576}));continue}
+  p.save=savePref();pending.push(p)}
+ renderChips()}
+function renderChips(){
+ const box=$("chips");box.innerHTML="";box.hidden=!pending.length;
+ pending.forEach((p,i)=>{const c=document.createElement("div");c.className="chip";
+  if(p.thumb){const im=document.createElement("img");im.src=p.thumb;c.appendChild(im)}else{const ic=document.createElement("span");ic.textContent="📄";c.appendChild(ic)}
+  const nm=document.createElement("span");nm.className="nm";nm.textContent=p.name;nm.title=p.name;c.appendChild(nm);
+  const sz=document.createElement("small");sz.textContent=fmtSize(p.size);c.appendChild(sz);
+  const lb=document.createElement("label"),cb=document.createElement("input");cb.type="checkbox";cb.checked=p.save;
+  cb.onchange=()=>{p.save=cb.checked;try{localStorage.setItem("attsave",cb.checked?"1":"0")}catch(e){}};
+  lb.append(cb,document.createTextNode(tt("att_save")));c.appendChild(lb);
+  const rm=document.createElement("button");rm.type="button";rm.textContent="×";rm.title=tt("att_remove");
+  rm.onclick=()=>{if(p.thumb)URL.revokeObjectURL(p.thumb);pending.splice(i,1);renderChips()};c.appendChild(rm);
+  box.appendChild(c)})}
+$("attach").onclick=()=>$("files").click();
+$("files").onchange=async e=>{await addFiles(e.target.files);e.target.value=""};
+$("in").addEventListener("paste",e=>{const fs=[...(e.clipboardData&&e.clipboardData.files||[])];if(!fs.length)return;e.preventDefault();
+ addFiles(fs.map(f=>/^image\//.test(f.type)&&(!f.name||/^image\.\w+$/.test(f.name))?new File([f],"pasted-"+Date.now()+"."+(f.type.split("/")[1]||"png"),{type:f.type}):f))});
+let dragDepth=0;const hasFiles=e=>e.dataTransfer&&[...e.dataTransfer.types].includes("Files");
+addEventListener("dragenter",e=>{if(hasFiles(e)){e.preventDefault();if(st.started&&++dragDepth===1)$("drophint").hidden=false}});
+addEventListener("dragover",e=>{if(hasFiles(e))e.preventDefault()});  // also stops the browser from opening a dropped file
+addEventListener("dragleave",e=>{if(hasFiles(e)&&--dragDepth<=0){dragDepth=0;$("drophint").hidden=true}});
+addEventListener("drop",e=>{if(!hasFiles(e))return;e.preventDefault();dragDepth=0;$("drophint").hidden=true;if(st.started)addFiles(e.dataTransfer.files)});
 /* folder picker */
 let browsing="";
 async function browse(p){const r=await api("browse"+(p!==undefined?"?path="+encodeURIComponent(p):""));

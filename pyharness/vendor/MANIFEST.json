@@ -1,0 +1,513 @@
+{
+ "versions": {
+  "d3": "7.9.2",
+  "three": "0.187.0",
+  "jspreadsheet-ce": "5.0.4",
+  "jsuites": "6.6.1",
+  "@jspreadsheet/formula": "2.0.2",
+  "material-icons": "1.13.14",
+  "plotly.js-dist-min": "4.3.1",
+  "katex": "0.19.1",
+  "mathjs": "15.3.0"
+ },
+ "files": {
+  "d3/LICENSE": {
+   "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3",
+   "size": 731,
+   "source": "d3@7.9.2:LICENSE",
+   "derived": false
+  },
+  "d3/d3.min.js": {
+   "sha256": "912111098ea99503a6f4967361d2bbdc9dbf58cf9c678c8e27e5b02d1a07f0c1",
+   "size": 280622,
+   "source": "d3@7.9.2:dist/d3.min.js",
+   "derived": false
+  },
+  "fonts/material-icons/LICENSE": {
+   "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+   "size": 11358,
+   "source": "material-icons@1.13.14:LICENSE",
+   "derived": false
+  },
+  "fonts/material-icons/material-icons.css": {
+   "sha256": "7ecf380d203fbfe40ed4989ce45f3700402b017dc722b32a9be21cd7dbc710ac",
+   "size": 587,
+   "source": "material-icons@1.13.14:iconfont/material-icons.css (trimmed to the regular font)",
+   "derived": true
+  },
+  "fonts/material-icons/material-icons.woff2": {
+   "sha256": "8265f64786397d6b832d1ca0aafdf149ad84e72759fffa9f7272e91a0fb015d1",
+   "size": 128352,
+   "source": "material-icons@1.13.14:iconfont/material-icons.woff2",
+   "derived": false
+  },
+  "jspreadsheet/LICENSE.jspreadsheet-ce": {
+   "sha256": "c83411f080a34b5715b51965e600ae458ffea34043b5448e0ae7131bd40beab6",
+   "size": 1094,
+   "source": "jspreadsheet-ce@5.0.4:LICENSE",
+   "derived": false
+  },
+  "jspreadsheet/LICENSE.jsuites": {
+   "sha256": "792a7484666a1059f0968724c2a632b50c416bdb59f5ee22aacd490b2e6462c9",
+   "size": 1085,
+   "source": "jsuites@6.6.1:LICENSE",
+   "derived": false
+  },
+  "jspreadsheet/formula.js": {
+   "sha256": "15b5bc386e354509e550d45b62852eba1288fd5e72010588f081e33f5eb7b0a4",
+   "size": 141280,
+   "source": "@jspreadsheet/formula@2.0.2:dist/index.js",
+   "derived": false
+  },
+  "jspreadsheet/jspreadsheet.css": {
+   "sha256": "3805f5e96baa35b4ef285210099a24fe3af169f6a466a30de122220d2fbb4907",
+   "size": 20326,
+   "source": "jspreadsheet-ce@5.0.4:dist/jspreadsheet.css",
+   "derived": false
+  },
+  "jspreadsheet/jspreadsheet.js": {
+   "sha256": "d51368406bc33aa7525d348fb74742eb1436d0286654cc615f21f4ce96fa470d",
+   "size": 164919,
+   "source": "jspreadsheet-ce@5.0.4:dist/index.js",
+   "derived": false
+  },
+  "jspreadsheet/jspreadsheet.themes.css": {
+   "sha256": "72aeee3a8d030fe136763321a1fc5a38b1e76cc71f8b80a88966688efa81a546",
+   "size": 3192,
+   "source": "jspreadsheet-ce@5.0.4:dist/jspreadsheet.themes.css",
+   "derived": false
+  },
+  "jspreadsheet/jsuites.css": {
+   "sha256": "ab318fb56b42b06914d648731a42772bb04e1b47339eab6ea23b037c737237f7",
+   "size": 114713,
+   "source": "jsuites@6.6.1:dist/jsuites.css",
+   "derived": false
+  },
+  "jspreadsheet/jsuites.js": {
+   "sha256": "4559399022198cd33e56f22ac9debd7e259453831e64ac3ec35c2dad754a2783",
+   "size": 846359,
+   "source": "jsuites@6.6.1:dist/jsuites.js",
+   "derived": false
+  },
+  "katex/LICENSE": {
+   "sha256": "766ccc1f306c885aa45542a9846bbd0a505b27a0374f146778171c2254ce18e3",
+   "size": 1107,
+   "source": "katex@0.19.1:LICENSE",
+   "derived": false
+  },
+  "katex/LICENSE.fonts": {
+   "sha256": "32eaa40169faba899f4795b31cdfa9a4a7c354b03084a0a9932ae76bee04fb6b",
+   "size": 4815,
+   "source": "copyright lines read from the font files' own name tables; licence text: https://raw.githubusercontent.com/spdx/license-list-data/main/text/OFL-1.1.txt",
+   "derived": true
+  },
+  "katex/contrib/auto-render.min.js": {
+   "sha256": "e5372d199bcdae8b4de71d0f7ceba72a4ba12774a27c60a6f1f77d03b3228ee4",
+   "size": 3486,
+   "source": "katex@0.19.1:dist/contrib/auto-render.min.js",
+   "derived": false
+  },
+  "katex/contrib/mhchem.min.js": {
+   "sha256": "aaf20145c0b8ecd450ccf6eb0cebece2f77d8e6a02c30d291f28c1167b57b2df",
+   "size": 33706,
+   "source": "katex@0.19.1:dist/contrib/mhchem.min.js",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_AMS-Regular.woff2": {
+   "sha256": "0cdd387c9590a1a9f9794560022dbb59654a7d86f187aa0c81495ad42d3a7308",
+   "size": 28076,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_AMS-Regular.woff2",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_Caligraphic-Bold.woff2": {
+   "sha256": "de7701e42cf1f4cf0b766c03fb27977207eee2f4fd5d76fa82188406da43ea4c",
+   "size": 6912,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_Caligraphic-Bold.woff2",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_Caligraphic-Regular.woff2": {
+   "sha256": "5d53e70ad607c2352162dec9e0923fb54ecdafaccbf604cd8dcf7d00facb989b",
+   "size": 6908,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_Caligraphic-Regular.woff2",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_Fraktur-Bold.woff2": {
+   "sha256": "74444efd593c005e3f4573b44524704c0af0a937fe911cca9e94068d0d140d3f",
+   "size": 11348,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_Fraktur-Bold.woff2",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_Fraktur-Regular.woff2": {
+   "sha256": "51814d270d06ff0255dba0799994fa4d8c84d11f09951d47595f4abb1f3602dc",
+   "size": 11316,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_Fraktur-Regular.woff2",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_Main-Bold.woff2": {
+   "sha256": "0f60d1b897938ec918c8ce073092411baf9438f6739465693ff18b0f9d20b021",
+   "size": 25324,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_Main-Bold.woff2",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_Main-BoldItalic.woff2": {
+   "sha256": "99cd42a3c072d918f2f44984a807cf7aa16e13545fd0875fc07c6c65f99e715b",
+   "size": 16780,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_Main-BoldItalic.woff2",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_Main-Italic.woff2": {
+   "sha256": "97479ca6cce906abc961ecac96faa5f9ca2e61b8e7670d475826bcdee9a7c267",
+   "size": 16988,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_Main-Italic.woff2",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_Main-Regular.woff2": {
+   "sha256": "c2342cd8b869e01752a9321dc17213fc40d4d04c79688c1d43f2cf316abd7866",
+   "size": 26272,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_Main-Regular.woff2",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_Math-BoldItalic.woff2": {
+   "sha256": "dc47344dbb6cb5b655c8460d561f4df5f501b90c804ad3c6cec65fe322351ab1",
+   "size": 16400,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_Math-BoldItalic.woff2",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_Math-Italic.woff2": {
+   "sha256": "7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264",
+   "size": 16440,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_Math-Italic.woff2",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_SansSerif-Bold.woff2": {
+   "sha256": "e99ae51144bf1232efcc1bfe5add36262c6866b0faab24fa75740e1b98577a62",
+   "size": 12216,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_SansSerif-Bold.woff2",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_SansSerif-Italic.woff2": {
+   "sha256": "00b26ac825e2095056396e0553b8ac26d3f8ad158c3826e28b4c45b385c4714a",
+   "size": 12028,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_SansSerif-Italic.woff2",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_SansSerif-Regular.woff2": {
+   "sha256": "68e8c73ef42afd3ccec58bf0fba302cce448938e7fc020a5e31f8a952eee1342",
+   "size": 10344,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_SansSerif-Regular.woff2",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_Script-Regular.woff2": {
+   "sha256": "036d4e95149b69ff9bcc0cd55771efeb25ffa3947293e69acd78d5ac328c684b",
+   "size": 9644,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_Script-Regular.woff2",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_Size1-Regular.woff2": {
+   "sha256": "6b47c40166b6dbe21a5dfca7718413f2147fd2399be1ba605d8ad39cedf25dfe",
+   "size": 5468,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_Size1-Regular.woff2",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_Size2-Regular.woff2": {
+   "sha256": "d04c54219f9eaec6d4d4fd42dfb28785975a4794d6b2fc71e566b9cd6db842dd",
+   "size": 5208,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_Size2-Regular.woff2",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_Size3-Regular.woff2": {
+   "sha256": "73d591271b1604960cb10bb90fee021670af7297017e0e98480b332d11f51995",
+   "size": 3624,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_Size3-Regular.woff2",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_Size4-Regular.woff2": {
+   "sha256": "a4af7d414440a1c1790825cfb700cf9cf43b0f2c4b04f0ebc523011ad9853ec0",
+   "size": 4928,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_Size4-Regular.woff2",
+   "derived": false
+  },
+  "katex/fonts/KaTeX_Typewriter-Regular.woff2": {
+   "sha256": "71d517d67827787cfabdf186914cc3358eda539e37931941f2b2fd4a21f68c0b",
+   "size": 13568,
+   "source": "katex@0.19.1:dist/fonts/KaTeX_Typewriter-Regular.woff2",
+   "derived": false
+  },
+  "katex/katex.min.css": {
+   "sha256": "00e0b094171b07f58422075f469b4feac2b2f7bce1aeec943c08da4d697f4dcf",
+   "size": 24793,
+   "source": "katex@0.19.1:dist/katex.min.css",
+   "derived": false
+  },
+  "katex/katex.min.js": {
+   "sha256": "fa140498b8cfc8302cbe5e7cb1bdbc1f952bc38b3fa258ede09e73edbf9a74bc",
+   "size": 273081,
+   "source": "katex@0.19.1:dist/katex.min.js",
+   "derived": false
+  },
+  "mathjs/LICENSE": {
+   "sha256": "3b0f65a9308588e12b619b2f05c788b4a5f41220006ce563b826b0feb489fd26",
+   "size": 10172,
+   "source": "mathjs@15.3.0:LICENSE",
+   "derived": false
+  },
+  "mathjs/NOTICE": {
+   "sha256": "40e0c8aac7a769ef524e089b8ef75f81325ab7deca50def443b9b20d425e65b5",
+   "size": 629,
+   "source": "mathjs@15.3.0:NOTICE",
+   "derived": false
+  },
+  "mathjs/math.js": {
+   "sha256": "877f0a6a20e2f17cca43ffebd801ef885366def4b8e1d211f811a41f522c32ea",
+   "size": 654054,
+   "source": "mathjs@15.3.0:lib/browser/math.js",
+   "derived": false
+  },
+  "mathjs/math.js.LICENSE.txt": {
+   "sha256": "c0eafd05024f0d852d8e50cb670dd84b71002be03fb5a54b6c3435af140f4c0d",
+   "size": 1148,
+   "source": "mathjs@15.3.0:lib/browser/math.js.LICENSE.txt",
+   "derived": false
+  },
+  "plotly/DEPENDENCIES.txt": {
+   "sha256": "610971f588451bf8cb8076aa3fb9f316353d77b4fa616b2e29a6c477ae425374",
+   "size": 4820,
+   "source": "npm registry (resolved at vendoring time)",
+   "derived": true
+  },
+  "plotly/LICENSE": {
+   "sha256": "8c45d9eaf50c2f72dd9c7ab9ef440788ba58a3538484b5c51c1f17d5128752e7",
+   "size": 1086,
+   "source": "plotly.js-dist-min@4.3.1:LICENSE",
+   "derived": false
+  },
+  "plotly/LICENSE.locales": {
+   "sha256": "8c45d9eaf50c2f72dd9c7ab9ef440788ba58a3538484b5c51c1f17d5128752e7",
+   "size": 1086,
+   "source": "plotly.js-locales@4.3.1:LICENSE",
+   "derived": false
+  },
+  "plotly/plotly-locale-pt-br.js": {
+   "sha256": "bd8fe3c688f3fd7264de551b04553688f8383d315dba905e2b3fff14694e1c1e",
+   "size": 4295,
+   "source": "plotly.js-locales@4.3.1:pt-br.js (wrapped for browsers)",
+   "derived": true
+  },
+  "plotly/plotly.min.js": {
+   "sha256": "367a0bf2901fce0962aa5eb7b2313b80b09e07fb14a2b19703218717bb21db4f",
+   "size": 4821291,
+   "source": "plotly.js-dist-min@4.3.1:plotly.min.js",
+   "derived": false
+  },
+  "three/LICENSE": {
+   "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc",
+   "size": 1081,
+   "source": "three@0.187.0:LICENSE",
+   "derived": false
+  },
+  "three/addons/controls/MapControls.js": {
+   "sha256": "5a686152c498914389d1503b60121f484d06f15cb4f7405c15fb6b8ddcc1bdb6",
+   "size": 3070,
+   "source": "three@0.187.0:examples/jsm/controls/MapControls.js",
+   "derived": false
+  },
+  "three/addons/controls/OrbitControls.js": {
+   "sha256": "e7fca2fe9e7670a828af9b28084669a5909445b7f36f1f26cee9bf8f2961c32c",
+   "size": 40918,
+   "source": "three@0.187.0:examples/jsm/controls/OrbitControls.js",
+   "derived": false
+  },
+  "three/addons/controls/TrackballControls.js": {
+   "sha256": "cce95baddf589c16fea901b70f2038eca4557357937e1b03f8c76fe7ffe7457f",
+   "size": 24048,
+   "source": "three@0.187.0:examples/jsm/controls/TrackballControls.js",
+   "derived": false
+  },
+  "three/addons/controls/TransformControls.js": {
+   "sha256": "151befe25bb0d68626f9a6b033625b7b0cf6848e39ba71623b7bed8e3df565d6",
+   "size": 51706,
+   "source": "three@0.187.0:examples/jsm/controls/TransformControls.js",
+   "derived": false
+  },
+  "three/addons/exporters/OBJExporter.js": {
+   "sha256": "07ff71681b4aaba69561a6a272f20fd3e16c49ded3329fa361d1c93aa9fcc769",
+   "size": 6896,
+   "source": "three@0.187.0:examples/jsm/exporters/OBJExporter.js",
+   "derived": false
+  },
+  "three/addons/exporters/PLYExporter.js": {
+   "sha256": "3459f884884b21051e122ae25c7c7ba744825f9adc1449818ce42f565db14151",
+   "size": 20705,
+   "source": "three@0.187.0:examples/jsm/exporters/PLYExporter.js",
+   "derived": false
+  },
+  "three/addons/exporters/STLExporter.js": {
+   "sha256": "6508e5f79d120c7fdb677430342179609b27f59942dd6a2e215eef3ff60a7e60",
+   "size": 4884,
+   "source": "three@0.187.0:examples/jsm/exporters/STLExporter.js",
+   "derived": false
+  },
+  "three/addons/geometries/ConvexGeometry.js": {
+   "sha256": "f52f4c5f0cc42eaef25d7330e912693ae1d7a9b0df0a599cd35f5854e9ecb34e",
+   "size": 1710,
+   "source": "three@0.187.0:examples/jsm/geometries/ConvexGeometry.js",
+   "derived": false
+  },
+  "three/addons/geometries/ParametricGeometry.js": {
+   "sha256": "f25b69d9f8a5a7f8e206bb151875609349dabaf9bd81830779033ed2521e8a7a",
+   "size": 3808,
+   "source": "three@0.187.0:examples/jsm/geometries/ParametricGeometry.js",
+   "derived": false
+  },
+  "three/addons/helpers/ViewHelper.js": {
+   "sha256": "3572685243e0e532c09bb7498d5802459ddabf2d8ef41450f4013e78faba1ddf",
+   "size": 12826,
+   "source": "three@0.187.0:examples/jsm/helpers/ViewHelper.js",
+   "derived": false
+  },
+  "three/addons/lines/Line2.js": {
+   "sha256": "69dd2120d4df14208796acf199f80a64d37e042cfa65dc2b98286694b2954194",
+   "size": 1486,
+   "source": "three@0.187.0:examples/jsm/lines/Line2.js",
+   "derived": false
+  },
+  "three/addons/lines/LineGeometry.js": {
+   "sha256": "b7ec6b0011e3b09dc72e17cfd8e8945295cb2bc8c8aa9aa19e47119680bdad7e",
+   "size": 3479,
+   "source": "three@0.187.0:examples/jsm/lines/LineGeometry.js",
+   "derived": false
+  },
+  "three/addons/lines/LineMaterial.js": {
+   "sha256": "5f4ba22891c54d50a51e8bab6c648399e919e6832c0d03060fbe1ec7c771a93f",
+   "size": 14529,
+   "source": "three@0.187.0:examples/jsm/lines/LineMaterial.js",
+   "derived": false
+  },
+  "three/addons/lines/LineSegments2.js": {
+   "sha256": "fcbc20f576e88343cea12131f49b7003d7ab44ede422fcb694e567456022f7a0",
+   "size": 11477,
+   "source": "three@0.187.0:examples/jsm/lines/LineSegments2.js",
+   "derived": false
+  },
+  "three/addons/lines/LineSegmentsGeometry.js": {
+   "sha256": "471f0a954a0c9c59d3d151392f424142a9164a722802f63b371971378a84a1b1",
+   "size": 6893,
+   "source": "three@0.187.0:examples/jsm/lines/LineSegmentsGeometry.js",
+   "derived": false
+  },
+  "three/addons/lines/Wireframe.js": {
+   "sha256": "0f8b84215e857f83e8ce0e106df0f605469d9b6acf4d72bdbb3ae887f71f8ea6",
+   "size": 2981,
+   "source": "three@0.187.0:examples/jsm/lines/Wireframe.js",
+   "derived": false
+  },
+  "three/addons/lines/WireframeGeometry2.js": {
+   "sha256": "b540ca152b38de6197849e9cc51a669f93b3ae4822c6030c589e9914320ced50",
+   "size": 1081,
+   "source": "three@0.187.0:examples/jsm/lines/WireframeGeometry2.js",
+   "derived": false
+  },
+  "three/addons/loaders/GLTFLoader.js": {
+   "sha256": "532ac726e120039acbcd6cf54328c57acbf7b438176afaa6951257126d11bff1",
+   "size": 119861,
+   "source": "three@0.187.0:examples/jsm/loaders/GLTFLoader.js",
+   "derived": false
+  },
+  "three/addons/loaders/OBJLoader.js": {
+   "sha256": "355484026ac163fdeceececaa943b0473a2e169444015cd2209cc7d27b5b894d",
+   "size": 23300,
+   "source": "three@0.187.0:examples/jsm/loaders/OBJLoader.js",
+   "derived": false
+  },
+  "three/addons/loaders/PCDLoader.js": {
+   "sha256": "5931640bfcba801effbf6d6c5e73fdb318488d310dff14bf46aea016e867bf79",
+   "size": 16733,
+   "source": "three@0.187.0:examples/jsm/loaders/PCDLoader.js",
+   "derived": false
+  },
+  "three/addons/loaders/PDBLoader.js": {
+   "sha256": "5b7eb4e7cc48e456992a635ef0cce41271525416d8d911d69909f40f10445a1e",
+   "size": 8329,
+   "source": "three@0.187.0:examples/jsm/loaders/PDBLoader.js",
+   "derived": false
+  },
+  "three/addons/loaders/PLYLoader.js": {
+   "sha256": "751ff866f793ba1fc9181425748d88b7f9234c6e9983386fdaf2e664221340f2",
+   "size": 22704,
+   "source": "three@0.187.0:examples/jsm/loaders/PLYLoader.js",
+   "derived": false
+  },
+  "three/addons/loaders/STLLoader.js": {
+   "sha256": "a07441b8cd812faf8049741fe5e95373b19547e4038694753dfec26fe230a7eb",
+   "size": 10788,
+   "source": "three@0.187.0:examples/jsm/loaders/STLLoader.js",
+   "derived": false
+  },
+  "three/addons/math/ConvexHull.js": {
+   "sha256": "7b7d53ed4533556f555440676d2cbc3680ffab32b1a910c79c9a522019bd3a06",
+   "size": 32974,
+   "source": "three@0.187.0:examples/jsm/math/ConvexHull.js",
+   "derived": false
+  },
+  "three/addons/math/ImprovedNoise.js": {
+   "sha256": "d3821241e25bf0c8bfc13cec941924573bbaaf8f599a4fa07d60664b97832b39",
+   "size": 3034,
+   "source": "three@0.187.0:examples/jsm/math/ImprovedNoise.js",
+   "derived": false
+  },
+  "three/addons/math/Lut.js": {
+   "sha256": "9d28da08dc4fb3abfbe03b893d6d3d81e2e87519ba2f3b88fbc50a4c5f296cd2",
+   "size": 6750,
+   "source": "three@0.187.0:examples/jsm/math/Lut.js",
+   "derived": false
+  },
+  "three/addons/math/MeshSurfaceSampler.js": {
+   "sha256": "a70ab7a8f28b96cd51f09b7c4d5987167bdc23b91b2a26134766a180751aee43",
+   "size": 8161,
+   "source": "three@0.187.0:examples/jsm/math/MeshSurfaceSampler.js",
+   "derived": false
+  },
+  "three/addons/math/SimplexNoise.js": {
+   "sha256": "4b1455617135e6b477de76244de07547d95570643379b72f4758e50161b06072",
+   "size": 15148,
+   "source": "three@0.187.0:examples/jsm/math/SimplexNoise.js",
+   "derived": false
+  },
+  "three/addons/renderers/CSS2DRenderer.js": {
+   "sha256": "256abfc6ae1aa20eb83c10d7a0e26534527df65872e4d52da6354bee78288c34",
+   "size": 7990,
+   "source": "three@0.187.0:examples/jsm/renderers/CSS2DRenderer.js",
+   "derived": false
+  },
+  "three/addons/renderers/CSS3DRenderer.js": {
+   "sha256": "cd1f6bfaff0e2efa8a95b8cca6e96b0eea957d6a6057d875de8bab720b49057b",
+   "size": 11126,
+   "source": "three@0.187.0:examples/jsm/renderers/CSS3DRenderer.js",
+   "derived": false
+  },
+  "three/addons/utils/BufferGeometryUtils.js": {
+   "sha256": "7bda2a8ba836b2bcf67cb938d4b9e1bb5d1b1bc616817103ed858c0b58296ce7",
+   "size": 39153,
+   "source": "three@0.187.0:examples/jsm/utils/BufferGeometryUtils.js",
+   "derived": false
+  },
+  "three/addons/utils/SkeletonUtils.js": {
+   "sha256": "b1632a703206c3d830de9fcbe515696770d04b71a15ee6b50afa6d2c3298c86f",
+   "size": 11535,
+   "source": "three@0.187.0:examples/jsm/utils/SkeletonUtils.js",
+   "derived": false
+  },
+  "three/three.core.js": {
+   "sha256": "613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578",
+   "size": 1474799,
+   "source": "three@0.187.0:build/three.core.js",
+   "derived": false
+  },
+  "three/three.module.js": {
+   "sha256": "104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341",
+   "size": 658900,
+   "source": "three@0.187.0:build/three.module.js",
+   "derived": false
+  }
+ }
+}

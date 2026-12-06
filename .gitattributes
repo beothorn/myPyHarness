@@ -1,0 +1,3 @@
+# Vendored third-party files must stay byte-identical to upstream (hashes are in pyharness/vendor/MANIFEST.json)
+pyharness/vendor/** -text
+THIRD_PARTY_LICENSES.md -text
